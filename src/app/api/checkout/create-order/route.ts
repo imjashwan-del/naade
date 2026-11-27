@@ -152,7 +152,7 @@ export async function POST(req: NextRequest) {
 
   // Build the callback URL PhonePe will redirect the user back to after payment
   const siteUrl =
-    process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+    process.env.NEXT_PUBLIC_SITE_URL ?? "https://naade.shop";
   const redirectUrl = `${siteUrl}/api/checkout/verify?orderNumber=${orderNumber}`;
 
   try {
