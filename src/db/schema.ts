@@ -216,3 +216,11 @@ export const siteContent = pgTable("site_content", {
     .default({}),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
+
+export const newsletterSubscribers = pgTable("newsletter_subscribers", {
+  id: serial("id").primaryKey(),
+  email: text("email").notNull().unique(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export type NewsletterSubscriber = typeof newsletterSubscribers.$inferSelect;

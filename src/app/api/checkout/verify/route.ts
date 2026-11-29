@@ -3,6 +3,9 @@ import { db } from "@/db";
 import { orders, orderItems, products } from "@/db/schema";
 import { and, eq, sql } from "drizzle-orm";
 import { verifyPhonePePayment } from "@/lib/phonepe";
+import { sendOrderConfirmationEmail, sendAdminNewOrderAlert } from "@/lib/email";
+import { verifyRazorpaySignature } from "@/lib/razorpay";
+import { updateOrderStatus } from "@/lib/order-store";
 
 export const dynamic = "force-dynamic";
 
@@ -103,6 +106,28 @@ export async function GET(req: NextRequest) {
       );
     }
 
+    // Trigger customer confirmation email and admin alert asynchronously
+    try {
+      const allItems = await db
+        .select()
+        .from(orderItems)
+        .where(eq(orderItems.orderId, order.id));
+      const [finalOrder] = await db
+        .select()
+        .from(orders)
+        .where(eq(orders.id, order.id))
+        .limit(1);
+
+      if (finalOrder) {
+        Promise.allSettled([
+          sendOrderConfirmationEmail(finalOrder, allItems),
+          sendAdminNewOrderAlert(finalOrder, allItems),
+        ]).catch((err) => console.error("Email notification dispatch error:", err));
+      }
+    } catch (e) {
+      console.error("Failed to load order for email notification:", e);
+    }
+
     return NextResponse.redirect(
       new URL(`/order-confirmation/${orderNumber}`, req.url),
     );
@@ -111,5 +136,84 @@ export async function GET(req: NextRequest) {
     return NextResponse.redirect(
       new URL(`/checkout?error=verification_error&order=${orderNumber}`, req.url),
     );
+  }
+}
+
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json().catch(() => ({}));
+    const { orderNumber, razorpayOrderId, razorpayPaymentId, razorpaySignature } = body;
+
+    if (!orderNumber || !razorpayOrderId || !razorpayPaymentId || !razorpaySignature) {
+      return NextResponse.json({ error: "Missing verification parameters" }, { status: 400 });
+    }
+
+    const isValid = verifyRazorpaySignature({
+      orderId: razorpayOrderId,
+      paymentId: razorpayPaymentId,
+      signature: razorpaySignature,
+    });
+
+    if (!isValid) {
+      console.warn("Invalid Razorpay signature for order:", orderNumber);
+      return NextResponse.json({ error: "Invalid payment signature" }, { status: 400 });
+    }
+
+    // Update persistent Netlify Blobs store
+    await updateOrderStatus(orderNumber, {
+      paymentStatus: "PAID",
+      orderStatus: "CONFIRMED",
+    });
+
+    // Update Database and decrement inventory
+    try {
+      const [order] = await db
+        .select()
+        .from(orders)
+        .where(eq(orders.orderNumber, orderNumber))
+        .limit(1);
+
+      if (order && order.paymentStatus !== "PAID") {
+        await db
+          .update(orders)
+          .set({
+            paymentStatus: "PAID",
+            orderStatus: "CONFIRMED",
+            phonePeTransactionId: razorpayPaymentId,
+            updatedAt: new Date(),
+          })
+          .where(eq(orders.id, order.id));
+
+        const items = await db
+          .select()
+          .from(orderItems)
+          .where(eq(orderItems.orderId, order.id));
+
+        for (const item of items) {
+          if (item.productId) {
+            await db
+              .update(products)
+              .set({
+                inventoryQuantity: sql`greatest(${products.inventoryQuantity} - ${item.quantity}, 0)`,
+              })
+              .where(eq(products.id, item.productId));
+          }
+        }
+
+        // Trigger emails asynchronously
+        Promise.allSettled([
+          sendOrderConfirmationEmail(order, items),
+          sendAdminNewOrderAlert(order, items),
+        ]).catch((err) => console.error("Email notification dispatch error:", err));
+      }
+    } catch (dbErr) {
+      console.warn("DB payment status update warning:", dbErr);
+    }
+
+    return NextResponse.json({ success: true, orderNumber });
+  } catch (err) {
+    console.error("Razorpay verification failed:", err);
+    return NextResponse.json({ error: "Verification failed" }, { status: 500 });
   }
 }

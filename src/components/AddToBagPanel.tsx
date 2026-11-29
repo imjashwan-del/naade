@@ -2,10 +2,12 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCart } from "@/lib/cart-context";
 import { EMPTY_MEASUREMENTS, Measurements, measurementsAreComplete } from "@/lib/cart-types";
 import { SizeSelector } from "./SizeSelector";
 import { MeasurementForm } from "./MeasurementForm";
+import { Button } from "./Button";
 import { formatPrice } from "@/lib/format";
 
 type ProductForCart = {
@@ -21,6 +23,7 @@ type ProductForCart = {
 };
 
 export function AddToBagPanel({ product }: { product: ProductForCart }) {
+  const router = useRouter();
   const { addItem } = useCart();
   const hasStandardSizes = product.availableSizes.length > 0;
   const [mode, setMode] = useState<"standard" | "measure">(
@@ -55,17 +58,17 @@ export function AddToBagPanel({ product }: { product: ProductForCart }) {
   function handleAddToBag() {
     setJustAdded(false);
     if (outOfStock) {
-      setError("This piece is currently archived / out of stock.");
+      setError("This piece is currently out of stock.");
       return;
     }
     if (mode === "standard") {
       if (!selectedSize) {
-        setError("Please select a standard size.");
+        setError("Please select a size.");
         return;
       }
     } else {
       if (!measurementsAreComplete(measurements)) {
-        setError("Please complete all measurement fields before proceeding.");
+        setError("Please complete all measurement fields before adding to bag.");
         return;
       }
     }
@@ -86,19 +89,46 @@ export function AddToBagPanel({ product }: { product: ProductForCart }) {
     setJustAdded(true);
   }
 
+  function handleBuyNow() {
+    if (outOfStock) {
+      setError("This piece is currently out of stock.");
+      return;
+    }
+    const chosenSize = mode === "standard" ? (selectedSize || product.availableSizes[0] || "M") : null;
+    if (mode === "measure" && !measurementsAreComplete(measurements)) {
+      setError("Please complete all measurement fields before proceeding.");
+      return;
+    }
+
+    addItem({
+      productId: product.id,
+      slug: product.slug,
+      name: product.name,
+      category: product.category,
+      price: product.price,
+      imageUrl: product.mainImageUrl,
+      size: chosenSize,
+      isMadeToMeasure: mode === "measure",
+      measurements: mode === "measure" ? measurements : null,
+      quantity,
+    });
+
+    router.push("/checkout");
+  }
+
   return (
     <div className="flex flex-col gap-7">
       {hasStandardSizes && product.customMeasurementsEnabled ? (
-        <div className="flex gap-2 border border-[var(--color-line)] bg-[var(--color-parchment)] p-1.5 shadow-2xs">
+        <div className="flex gap-2 border border-[var(--color-charcoal)]/20 p-1 bg-transparent">
           <button
             type="button"
             onClick={() => {
               setMode("standard");
               setJustAdded(false);
             }}
-            className={`flex-1 px-4 py-2.5 font-serif text-[11px] font-semibold uppercase tracking-[0.14em] transition-all ${
+            className={`flex-1 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.1em] transition-colors ${
               mode === "standard"
-                ? "border border-[var(--color-oxblood)] bg-[var(--color-oxblood)] text-[#f5efe6] shadow-xs"
+                ? "bg-[#2a1a12] !text-[#ffffff]"
                 : "text-[var(--color-charcoal)]/70 hover:text-[var(--color-charcoal)]"
             }`}
           >
@@ -110,31 +140,22 @@ export function AddToBagPanel({ product }: { product: ProductForCart }) {
               setMode("measure");
               setJustAdded(false);
             }}
-            className={`flex-1 px-4 py-2.5 font-serif text-[11px] font-semibold uppercase tracking-[0.14em] transition-all ${
+            className={`flex-1 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.1em] transition-colors ${
               mode === "measure"
-                ? "border border-[var(--color-oxblood)] bg-[var(--color-oxblood)] text-[#f5efe6] shadow-xs"
+                ? "bg-[#2a1a12] !text-[#ffffff]"
                 : "text-[var(--color-charcoal)]/70 hover:text-[var(--color-charcoal)]"
             }`}
           >
-            Made To Measure (Custom Fit)
+            Make It To My Measurements
           </button>
         </div>
       ) : null}
 
       {mode === "standard" && hasStandardSizes ? (
         <div>
-          <div className="mb-3 flex items-center justify-between">
-            <p className="font-serif text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-charcoal)]">
-              Select Size
-            </p>
-            <Link
-              href="/size-guide"
-              target="_blank"
-              className="font-serif text-xs text-[var(--color-oxblood)] underline underline-offset-4 hover:text-black"
-            >
-              Size Guide &nearr;
-            </Link>
-          </div>
+          <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-charcoal)]">
+            Select Size
+          </p>
           <SizeSelector
             sizes={product.availableSizes}
             selected={selectedSize}
@@ -148,17 +169,10 @@ export function AddToBagPanel({ product }: { product: ProductForCart }) {
       ) : null}
 
       {mode === "measure" ? (
-        <div className="border border-[var(--color-line)] bg-[var(--color-parchment)] p-5">
-          <div className="mb-4 flex items-center justify-between border-b border-[var(--color-line)] pb-3">
-            <div>
-              <p className="font-serif text-xs font-semibold uppercase tracking-[0.16em] text-[var(--color-oxblood)]">
-                Custom Tailoring Proportions (Inches)
-              </p>
-              <p className="mt-1 text-[11px] text-[var(--color-charcoal)]/75">
-                Cut individually from single cloth lengths in Pochampally with zero surcharge.
-              </p>
-            </div>
-          </div>
+        <div>
+          <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-charcoal)]">
+            Your Measurements
+          </p>
           <MeasurementForm
             values={measurements}
             onChange={handleMeasurementChange}
@@ -168,55 +182,59 @@ export function AddToBagPanel({ product }: { product: ProductForCart }) {
       ) : null}
 
       <div>
-        <p className="mb-3 font-serif text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-charcoal)]">
+        <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-charcoal)]">
           Quantity
         </p>
-        <div className="flex h-11 w-32 items-center justify-between border border-[var(--color-line)] bg-[var(--color-parchment)]">
+        <div className="flex h-11 w-32 items-center justify-between border border-[var(--color-charcoal)]/25">
           <button
             type="button"
             aria-label="Decrease quantity"
             onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-            className="h-full w-11 text-lg text-[var(--color-charcoal)] hover:bg-[var(--color-cotton)]"
+            className="h-full w-11 text-lg text-[var(--color-charcoal)]"
           >
-            &minus;
+            −
           </button>
-          <span className="font-serif text-sm font-semibold">{quantity}</span>
+          <span className="text-sm font-medium">{quantity}</span>
           <button
             type="button"
             aria-label="Increase quantity"
             onClick={() => setQuantity((q) => Math.min(99, q + 1))}
-            className="h-full w-11 text-lg text-[var(--color-charcoal)] hover:bg-[var(--color-cotton)]"
+            className="h-full w-11 text-lg text-[var(--color-charcoal)]"
           >
-            &#43;
+            +
           </button>
         </div>
       </div>
 
-      {error ? (
-        <div className="border border-[var(--color-oxblood)]/30 bg-[var(--color-oxblood)]/5 p-3 font-serif text-xs text-[var(--color-oxblood)]">
-          {error}
-        </div>
-      ) : null}
-
+      {error ? <p className="text-sm text-[var(--color-maroon)]">{error}</p> : null}
       {justAdded ? (
-        <div className="border border-[#3d5a3d]/30 bg-[#3d5a3d]/10 p-3 font-serif text-xs text-[#2b422b]">
-          Piece added to bag.{" "}
-          <Link href="/cart" className="font-semibold underline underline-offset-4">
-            Proceed to Bag &rarr;
+        <p className="text-sm text-[var(--color-charcoal)]">
+          Added to bag.{" "}
+          <Link href="/cart" className="underline underline-offset-4">
+            View Bag
           </Link>
-        </div>
+        </p>
       ) : null}
 
-      <button
-        type="button"
-        onClick={handleAddToBag}
-        disabled={outOfStock}
-        className="w-full sm:w-auto border border-[var(--color-charcoal)] bg-[var(--color-charcoal)] px-8 py-4 font-serif text-xs font-semibold uppercase tracking-[0.18em] text-[var(--color-ivory)] transition-all hover:border-[var(--color-oxblood)] hover:bg-[var(--color-oxblood)] disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        {outOfStock
-          ? "Piece Archived"
-          : `Add to Bag — ${formatPrice(product.price * quantity)}`}
-      </button>
+      <div className="flex flex-col sm:flex-row gap-3">
+        <Button
+          type="button"
+          onClick={handleAddToBag}
+          disabled={outOfStock}
+          variant="outline"
+          className="flex-1"
+        >
+          {outOfStock ? "Out of Stock" : `Add to Bag — ${formatPrice(product.price * quantity)}`}
+        </Button>
+        <Button
+          type="button"
+          onClick={handleBuyNow}
+          disabled={outOfStock}
+          className="flex-1"
+        >
+          Buy Now
+        </Button>
+      </div>
     </div>
   );
 }

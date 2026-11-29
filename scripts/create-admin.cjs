@@ -83,9 +83,7 @@ async function createAdmin() {
   console.log(`Admin credentials saved for ${email}.`);
 }
 
-createAdmin()
-  .then(() => process.exit(0))
-  .catch((error) => {
-    console.error(`Unable to create admin: ${error.message}`);
-    process.exit(1);
-  });
+createAdmin().catch((error) => {
+  console.error(`Unable to create admin: ${error.message}`);
+  process.exitCode = 1;
+});

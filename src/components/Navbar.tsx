@@ -1,214 +1,217 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
-import { usePathname } from "next/navigation";
-import dynamic from "next/dynamic";
 import { useState } from "react";
 import { useCart } from "@/lib/cart-context";
+import { useWishlist } from "@/lib/wishlist-context";
+import { useToast } from "@/lib/toast-context";
+import { MobileMenu } from "./MobileMenu";
+import { SearchModal } from "./SearchModal";
 import type { SiteContentValues } from "@/lib/site-content";
 
-const SearchModal = dynamic(
-  () => import("./SearchModal").then((mod) => mod.SearchModal),
-  { ssr: false }
-);
-
-const MobileMenu = dynamic(
-  () => import("./MobileMenu").then((mod) => mod.MobileMenu),
-  { ssr: false }
-);
-
-export function Navbar({ content }: { content: SiteContentValues }) {
-  const pathname = usePathname();
-  const { itemCount, isLoaded } = useCart();
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
-
-  const showAnnouncement =
-    content.announcementEnabled !== "false" && Boolean(content.announcementText);
-
-  const navLinks = [
-    { href: "/", label: "THE COLLECTION", exact: true },
-    { href: "/shop?category=jacket", label: "JACKETS", exact: false },
-    { href: "/shop?category=shirt", label: "SHIRTS", exact: false },
-    { href: "/made-to-measure", label: "CUSTOM ORDER", exact: false },
-    { href: "/story", label: "OUR STORY", exact: false },
-    { href: "/contact", label: "CONTACT", exact: false },
-  ];
+export function Navbar({ content }: { content?: SiteContentValues }) {
+  const { itemCount, isLoaded, openDrawer } = useCart();
+  const { wishlistCount, openWishlist } = useWishlist();
+  const { showToast } = useToast();
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const [searchModalOpen, setSearchModalOpen] = useState(false);
 
   return (
     <>
-      {/* 90s Heritage Announcement Bar */}
-      {showAnnouncement && (
-        <div className="border-b border-[#441416] bg-[var(--color-oxblood)] px-4 py-2 text-center text-[10px] font-semibold uppercase tracking-[0.22em] text-[#f5efe6]">
-          <p className="mx-auto max-w-5xl">
-            {content.announcementText ||
-              "Handwoven Pochampally Ikat • Complimentary Shipping Across India • Bespoke Sizing"}
-          </p>
-        </div>
-      )}
-
-      {/* Main Heritage Header */}
-      <header className="sticky top-0 z-40 border-b border-[var(--color-line)] bg-[var(--color-ivory)]/98 backdrop-blur-xs">
-        <div className="mx-auto flex h-14 sm:h-16 lg:h-20 max-w-[1440px] items-center justify-between px-3.5 sm:px-6 lg:px-10">
-          {/* Authentic Brand Wordmark with Pochampally Ikat Symbol */}
-          <Link
-            href="/"
-            className="group flex items-center gap-2.5 sm:gap-3.5 focus-visible:outline-none"
-            aria-label="NAADE Pochampally Handloom Homepage"
-          >
-            {/* Authentic Diamond Motif Icon */}
-            <div className="relative h-6 w-6 sm:h-7 sm:w-7 lg:h-8 lg:w-8 shrink-0 transition-transform duration-300 group-hover:scale-105">
-              <Image
-                src="/images/heritage/ikat-motif.png"
-                alt=""
-                aria-hidden
-                fill
-                className="object-contain"
-              />
-            </div>
-
-            <div className="flex flex-col">
-              <span className="font-serif-display text-xl sm:text-2xl lg:text-[28px] font-normal tracking-[0.14em] text-[var(--color-charcoal)] transition-colors group-hover:text-[var(--color-oxblood)]">
-                {content.brand || "NAADE"}
-              </span>
-              <span className="hidden font-serif text-[8px] sm:text-[9px] font-medium tracking-[0.2em] text-[var(--color-charcoal)]/75 uppercase xs:block sm:block">
-                POCHAMPALLY IKAT &bull; HANDLOOM &bull; INDIA
-              </span>
-            </div>
-          </Link>
-
-          {/* Desktop Heritage Navigation */}
-          <nav className="hidden items-center gap-8 lg:flex">
-            {navLinks.map((link) => {
-              const isActive = link.exact
-                ? pathname === link.href
-                : pathname?.startsWith(link.href);
-
-              return (
-                <Link
-                  key={link.label}
-                  href={link.href}
-                  className={`relative py-1 font-serif text-[11px] font-medium tracking-[0.16em] uppercase transition-colors hover:text-[var(--color-oxblood)] ${
-                    isActive
-                      ? "text-[var(--color-charcoal)] font-semibold"
-                      : "text-[var(--color-charcoal)]/80"
-                  }`}
-                >
-                  {link.label}
-                  {isActive && (
-                    <span className="absolute bottom-0 left-0 right-0 h-[1.5px] bg-[var(--color-oxblood)]" />
-                  )}
-                </Link>
-              );
-            })}
-          </nav>
-
-          {/* Right Action Icons: Search, Profile/Admin, Shopping Bag */}
-          <div className="flex items-center gap-3 sm:gap-5 lg:gap-7">
-            {/* Search Trigger */}
+      <header className="sticky top-0 z-40 bg-[var(--bg,#faf6ee)] border-b border-[var(--line,#e5dccb)] backdrop-blur-md">
+        <div className="wrap nav">
+          {/* Desktop Left Navigation Links + Quick Options trigger */}
+          <div className="nl">
+            <Link href="/">Home</Link>
+            <Link href="/shop">Shop</Link>
+            <Link href="/story">Our Story</Link>
             <button
               type="button"
-              onClick={() => setSearchOpen(true)}
-              aria-label="Search collection"
-              className="flex h-9 w-9 items-center justify-center p-1 text-[var(--color-charcoal)]/80 transition-colors hover:text-[var(--color-oxblood)]"
+              onClick={() => setOptionsOpen(true)}
+              className="text-xs uppercase tracking-[0.14em] text-[var(--ink,#1c1815)]/70 hover:text-[var(--ink,#1c1815)] cursor-pointer inline-flex items-center gap-1.5 transition-colors"
+              title="Open Options Menu"
             >
-              <svg
-                className="h-[19px] w-[19px]"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth="1.8"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"
-                />
+              <span>Options</span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+                <circle cx="12" cy="5" r="2.2" />
+                <circle cx="12" cy="12" r="2.2" />
+                <circle cx="12" cy="19" r="2.2" />
               </svg>
             </button>
+          </div>
 
-            {/* Profile / Admin Login Link - visible on tablet/desktop, accessible via Mobile Drawer on phones */}
-            <Link
-              href="/admin/login"
-              aria-label="Atelier Login & Account"
-              className="hidden sm:flex h-9 w-9 items-center justify-center p-1 text-[var(--color-charcoal)]/80 transition-colors hover:text-[var(--color-oxblood)]"
+          {/* Mobile Left Menu / 3-Line Options Toggle */}
+          <button
+            type="button"
+            className="nav-icon-btn ham"
+            onClick={() => setOptionsOpen(true)}
+            aria-label="3 dots and lines options menu"
+            title="Options Menu"
+          >
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
             >
-              <svg
-                className="h-[19px] w-[19px]"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth="1.8"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"
-                />
-              </svg>
-            </Link>
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
 
-            {/* Shopping Bag with Badge */}
-            <Link
-              href="/cart"
-              aria-label="View Shopping Bag"
-              className="group relative flex h-9 w-9 items-center justify-center p-1 text-[var(--color-charcoal)]/85 transition-colors hover:text-[var(--color-oxblood)]"
-            >
-              <svg
-                className="h-[21px] w-[21px]"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth="1.7"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M15.75 10.5V6a3.75 3.75 0 10-7.5 0v4.5m11.356-1.993l1.263 12c.07.665-.45 1.243-1.119 1.243H4.25c-.669 0-1.189-.578-1.119-1.243l1.263-12A1.125 1.125 0 015.513 7.5h12.974c.576 0 1.059.435 1.119 1.007zM8.625 10.5a.375.375 0 11-.75 0 .375.375 0 01.75 0zm7.5 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z"
-                />
-              </svg>
-              {/* Badge Counter */}
-              <span className="absolute -right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--color-oxblood)] px-1 font-serif text-[10px] font-bold text-[#f5efe6] shadow-xs">
-                {isLoaded ? itemCount : 0}
-              </span>
-            </Link>
+          {/* Center Brand Wordmark */}
+          <Link href="/" className="logo">
+            NAADE
+          </Link>
 
-            {/* Mobile Hamburger Button */}
+          {/* Right Action Icons: Search, Wishlist, Bag, and 3-Dots Options Menu */}
+          <div className="nr">
+            {/* Search Trigger (Opens Interactive Live Search Modal) */}
             <button
               type="button"
-              onClick={() => setMenuOpen(true)}
-              aria-label="Open navigation menu"
-              className="flex h-9 w-9 items-center justify-center border border-[var(--color-line)] text-[var(--color-charcoal)] transition-colors hover:border-[var(--color-oxblood)] hover:text-[var(--color-oxblood)] lg:hidden"
+              className="nav-icon-btn cursor-pointer"
+              onClick={() => setSearchModalOpen(true)}
+              aria-label="Search collection"
+              title="Search"
             >
-              <svg
-                className="h-5 w-5"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth="2"
-              >
-                <path
+              <span className="icon-wrapper">
+                <svg
+                  width="19"
+                  height="19"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"
-                />
-              </svg>
+                >
+                  <circle cx="11" cy="11" r="7" />
+                  <line x1="16.5" y1="16.5" x2="22" y2="22" />
+                </svg>
+              </span>
+              <span className="nav-label">Search</span>
+            </button>
+
+            {/* Wishlist Trigger */}
+            <button
+              type="button"
+              className="nav-icon-btn cursor-pointer"
+              onClick={openWishlist}
+              aria-label={`Wishlist (${wishlistCount})`}
+              title="Wishlist"
+            >
+              <span className="icon-wrapper">
+                <svg
+                  width="19"
+                  height="19"
+                  viewBox="0 0 24 24"
+                  fill={wishlistCount > 0 ? "currentColor" : "none"}
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+                </svg>
+                {wishlistCount > 0 && (
+                  <span className="count-badge" id="wc">
+                    {wishlistCount}
+                  </span>
+                )}
+              </span>
+              <span className="nav-label">Wishlist</span>
+            </button>
+
+            {/* Shopping Bag Trigger */}
+            <button
+              type="button"
+              className="nav-icon-btn cursor-pointer"
+              onClick={openDrawer}
+              aria-label={`Shopping Bag (${itemCount})`}
+              title="Bag"
+            >
+              <span className="icon-wrapper">
+                <svg
+                  width="19"
+                  height="19"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+                  <line x1="3" y1="6" x2="21" y2="6" />
+                  <path d="M16 10a4 4 0 0 1-8 0" />
+                </svg>
+                {isLoaded && itemCount > 0 && (
+                  <span className="count-badge" id="cc">
+                    {itemCount}
+                  </span>
+                )}
+              </span>
+              <span className="nav-label">Bag</span>
+            </button>
+
+            {/* Dedicated 3-Dots Options Menu Button */}
+            <button
+              type="button"
+              className="nav-icon-btn cursor-pointer"
+              onClick={() => setOptionsOpen(true)}
+              aria-label="3 dots options menu"
+              title="3 Dots Options Menu"
+            >
+              <span className="icon-wrapper">
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                >
+                  <circle cx="12" cy="5" r="2.2" />
+                  <circle cx="12" cy="12" r="2.2" />
+                  <circle cx="12" cy="19" r="2.2" />
+                </svg>
+              </span>
+              <span className="nav-label">Options</span>
             </button>
           </div>
         </div>
       </header>
 
       {/* Interactive Search Modal */}
-      <SearchModal isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
+      <SearchModal
+        isOpen={searchModalOpen}
+        onClose={() => setSearchModalOpen(false)}
+      />
 
-      {/* Mobile Heritage Drawer */}
+      {/* Comprehensive 3-Dots / Mobile Options Menu Drawer */}
       <MobileMenu
-        open={menuOpen}
-        onClose={() => setMenuOpen(false)}
-        links={navLinks.map((l) => ({ href: l.href, label: l.label }))}
-        onOpenSearch={() => setSearchOpen(true)}
+        open={optionsOpen}
+        onClose={() => setOptionsOpen(false)}
+        onOpenSearch={() => {
+          setOptionsOpen(false);
+          setSearchModalOpen(true);
+        }}
+        wishlistCount={wishlistCount}
+        cartCount={itemCount}
+        onOpenWishlist={() => {
+          setOptionsOpen(false);
+          openWishlist();
+        }}
+        onOpenCart={() => {
+          setOptionsOpen(false);
+          openDrawer();
+        }}
       />
     </>
   );
 }
+
+export default Navbar;

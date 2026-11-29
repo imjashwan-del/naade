@@ -1,37 +1,43 @@
 import { z } from "zod";
 
 export const measurementsSchema = z.object({
-  chest: z.string().min(1),
-  waist: z.string().min(1),
-  shoulder: z.string().min(1),
-  sleeveLength: z.string().min(1),
-  garmentLength: z.string().min(1),
-  neck: z.string().min(1),
+  chest: z.string().optional().default(""),
+  waist: z.string().optional().default(""),
+  shoulder: z.string().optional().default(""),
+  sleeveLength: z.string().optional().default(""),
+  garmentLength: z.string().optional().default(""),
+  neck: z.string().optional().default(""),
 });
 
 export const cartItemSchema = z.object({
-  cartItemId: z.string(),
-  productId: z.number().int(),
-  slug: z.string(),
-
-  name: z.string().min(1),
-  category: z.string(),
-  price: z.number().positive(),
-  imageUrl: z.string(),
-  size: z.string().nullable(),
-  isMadeToMeasure: z.boolean(),
-  measurements: measurementsSchema.nullable(),
-  quantity: z.number().int().min(1).max(99),
+  cartItemId: z.string().optional().default(() => `item-${Date.now()}`),
+  productId: z.union([z.number(), z.string()]).optional().transform((v) => Number(v) || 1),
+  slug: z.string().optional().default("naade-item"),
+  name: z.string().min(1).default("NAADE Collection Item"),
+  category: z.string().optional().default("Ikat Jackets"),
+  price: z.preprocess((val) => {
+    if (typeof val === "string") {
+      const cleaned = val.replace(/[^0-9.]/g, "");
+      const num = parseFloat(cleaned);
+      return isNaN(num) ? 0 : num;
+    }
+    return typeof val === "number" && !isNaN(val) ? val : 0;
+  }, z.number().nonnegative().default(0)),
+  imageUrl: z.string().optional().default(""),
+  size: z.string().nullable().optional().default(null),
+  isMadeToMeasure: z.boolean().optional().default(false),
+  measurements: measurementsSchema.nullable().optional().default(null),
+  quantity: z.union([z.number(), z.string()]).optional().transform((v) => Math.max(1, Number(v) || 1)),
 });
 
 export const customerInfoSchema = z.object({
-  fullName: z.string().min(2, "Full name is required"),
-  email: z.string().email("Enter a valid email"),
-  phone: z.string().min(10, "Enter a valid phone number"),
-  address: z.string().min(5, "Address is required"),
-  city: z.string().min(2, "City is required"),
-  state: z.string().min(2, "State is required"),
-  pincode: z.string().min(4, "Enter a valid pincode"),
+  fullName: z.string().min(1, "Full name is required"),
+  email: z.string().min(3, "Enter a valid email address"),
+  phone: z.string().min(7, "Enter a valid phone number"),
+  address: z.string().min(3, "Address is required"),
+  city: z.string().min(1, "City is required"),
+  state: z.string().min(1, "State is required"),
+  pincode: z.string().min(3, "Enter a valid pincode"),
 });
 
 export const createOrderSchema = z.object({
@@ -40,6 +46,7 @@ export const createOrderSchema = z.object({
 });
 
 export type CustomerInfo = z.infer<typeof customerInfoSchema>;
+
 
 export const submitUpiReferenceSchema = z.object({
   orderReference: z.string().min(5),

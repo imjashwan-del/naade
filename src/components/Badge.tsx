@@ -1,21 +1,11 @@
-export function Badge({
-  children,
-  tone = "oxblood",
-}: {
-  children: string;
-  tone?: "oxblood" | "dark" | "light";
-}) {
-  let toneClass = "bg-[var(--color-oxblood)] text-[#f5efe6] border border-[#742226]";
-
-  if (tone === "dark") {
-    toneClass = "bg-[var(--color-charcoal)] text-[var(--color-ivory)] border border-[var(--color-charcoal)]";
-  } else if (tone === "light") {
-    toneClass = "bg-[var(--color-ivory)] text-[var(--color-charcoal)] border border-[var(--color-line)]";
-  }
-
+export function Badge({ children, tone = "dark" }: { children: string; tone?: "dark" | "light" }) {
   return (
     <span
-      className={`inline-block px-2.5 py-0.5 font-serif text-[9px] font-semibold uppercase tracking-[0.2em] shadow-xs ${toneClass}`}
+      className={`inline-block px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] ${
+        tone === "dark"
+          ? "bg-[#2a1a12] !text-[#ffffff]"
+          : "bg-[#ffffff] !text-[#2a1a12] border border-[#2a1a12]/20"
+      }`}
     >
       {children}
     </span>

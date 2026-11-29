@@ -1,4 +1,5 @@
 import path from "node:path";
+import fs from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle as drizzlePGlite } from "drizzle-orm/pglite";
 import { drizzle as drizzlePostgres } from "drizzle-orm/node-postgres";
@@ -10,11 +11,23 @@ const globalForDb = globalThis as typeof globalThis & {
 };
 
 function createDatabase() {
-  if (process.env.LOCAL_PGLITE === "1") {
-    const dataDirectory = path.resolve(
-      process.cwd(),
-      process.env.PGLITE_DATA_DIR || ".data/postgres",
-    );
+  if (process.env.LOCAL_PGLITE === "1" || !process.env.DATABASE_URL) {
+    let dataDirectory = process.env.PGLITE_DATA_DIR;
+    if (!dataDirectory) {
+      if (process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.VERCEL) {
+        dataDirectory = "/tmp/postgres";
+        const seedSource = path.resolve(process.cwd(), ".data/postgres");
+        if (!fs.existsSync(dataDirectory) && fs.existsSync(seedSource)) {
+          try {
+            fs.cpSync(seedSource, dataDirectory, { recursive: true });
+          } catch (e) {
+            console.error("Failed to copy seed postgres data to /tmp:", e);
+          }
+        }
+      } else {
+        dataDirectory = path.resolve(process.cwd(), ".data/postgres");
+      }
+    }
     const client = globalForDb.__naadeLocalPGlite ?? new PGlite(dataDirectory);
 
     if (process.env.NODE_ENV !== "production") {

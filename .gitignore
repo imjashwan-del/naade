@@ -7,5 +7,10 @@
 node_modules
 .next/
 .vercel
-
+*.zip
+*.bak
+scripts/sync-vercel-env.cjs
+scripts/migrate-supabase.cjs
+scripts/ensure-storage-bucket.cjs
+scripts/test-*.cjs
 .env*

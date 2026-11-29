@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 
 export default function AdminLoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [pin, setPin] = useState("");
+  const [showPin, setShowPin] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -24,11 +24,11 @@ export default function AdminLoginPage() {
       const res = await fetch("/api/admin/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ pin }),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        setError(data?.error || "Unable to sign in. Please try again.");
+        setError(data?.error || "Invalid PIN. Please try again.");
         return;
       }
       router.push("/admin/products");
@@ -43,55 +43,54 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4">
+    <div className="flex min-h-screen items-center justify-center px-4 bg-[var(--bg)]">
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-sm border border-[var(--color-line)] bg-white p-8"
+        className="w-full max-w-sm border border-[var(--color-line)] bg-white p-8 shadow-sm"
       >
-        <p className="font-serif-display text-2xl tracking-[0.06em] text-[var(--color-charcoal)]">
+        <p className="font-serif text-3xl tracking-[0.12em] text-[var(--color-charcoal)] text-center font-medium">
           NAADE
         </p>
-        <p className="mt-1 text-xs uppercase tracking-[0.14em] text-[var(--color-charcoal)]/50">
-          Admin Login
+        <p className="mt-1.5 text-[11px] uppercase tracking-[0.2em] text-[var(--color-charcoal)]/60 text-center font-medium">
+          Admin Access
         </p>
 
         <div className="mt-8 flex flex-col gap-4">
-          <label className="flex flex-col gap-1.5">
-            <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--color-charcoal)]/70">
-              Email
+          <label className="flex flex-col gap-2">
+            <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-[var(--color-charcoal)]/80">
+              Security PIN
             </span>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="border border-[var(--color-charcoal)]/25 px-3 py-2.5 text-sm outline-none focus:border-[var(--color-charcoal)]"
-            />
-          </label>
-          <label className="flex flex-col gap-1.5">
-            <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--color-charcoal)]/70">
-              Password
-            </span>
-            <input
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="border border-[var(--color-charcoal)]/25 px-3 py-2.5 text-sm outline-none focus:border-[var(--color-charcoal)]"
-            />
+            <div className="relative">
+              <input
+                type={showPin ? "text" : "password"}
+                required
+                autoFocus
+                placeholder="Enter PIN"
+                value={pin}
+                onChange={(e) => setPin(e.target.value)}
+                className="w-full border border-[var(--color-charcoal)]/25 px-3.5 py-3 text-base tracking-[0.2em] outline-none focus:border-[var(--color-charcoal)] pr-14 font-mono"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPin(!showPin)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[var(--color-charcoal)]/60 hover:text-[var(--color-charcoal)] uppercase tracking-wider"
+              >
+                {showPin ? "Hide" : "Show"}
+              </button>
+            </div>
           </label>
         </div>
 
         {error ? (
-          <p className="mt-4 text-sm text-[var(--color-maroon)]">{error}</p>
+          <p className="mt-4 text-xs tracking-wide text-[var(--color-maroon)] font-medium text-center">{error}</p>
         ) : null}
 
         <button
           type="submit"
-          disabled={loading}
-          className="mt-6 w-full bg-[var(--color-charcoal)] px-6 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-ivory)] hover:bg-black disabled:opacity-50"
+          disabled={loading || !pin.trim()}
+          className="mt-6 w-full bg-[#2a1a12] px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.2em] !text-[#ffffff] hover:bg-black disabled:opacity-50 transition-colors"
         >
-          {loading ? "Signing in…" : "Sign In"}
+          {loading ? "Authenticating…" : "Unlock Admin"}
         </button>
       </form>
     </div>

@@ -1,40 +1,37 @@
 import { SectionHeading } from "@/components/SectionHeading";
 import { getSiteContent } from "@/lib/site-content-db";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Returns & Refunds Policy — NAADE",
+  description: "Returns, refunds, and cancellations policy for NAADE handcrafted Ikat garments.",
+};
 
 export default async function ReturnsPage() {
   const content = await getSiteContent("returns");
   return (
-    <main className="mx-auto max-w-3xl px-4 py-16 sm:px-6 lg:px-10 lg:py-24">
-      <SectionHeading
-        eyebrow={content.eyebrow || "ATELIER CARE"}
-        title={content.title || "Returns & Exchanges"}
-      />
-      <div className="mt-10 space-y-6 border border-[var(--color-line)] bg-[var(--color-parchment)] p-8 font-serif text-[15px] leading-relaxed text-[var(--color-charcoal)]/85 shadow-2xs">
+    <main className="mx-auto max-w-2xl px-4 py-16 sm:px-6 lg:px-10">
+      <SectionHeading eyebrow={content.eyebrow} title={content.title} />
+      <div className="mt-8 space-y-6 text-sm leading-relaxed text-[var(--color-charcoal)]/80">
         <div>
-          <h3 className="font-serif-display text-sm font-semibold uppercase tracking-[0.14em] text-[var(--color-oxblood)]">
-            Standard Size Returns
-          </h3>
-          <p className="mt-2 text-sm">
-            {content.standard || "Standard size pieces may be returned unworn, with original tags intact, within 7 days of delivery for an exchange or store credit."}
-          </p>
+          <h2 className="font-semibold uppercase tracking-[0.08em] text-[var(--color-charcoal)]">Standard Sizes</h2>
+          <p className="mt-1.5">{content.standard}</p>
         </div>
-
-        <div className="border-t border-[var(--color-line)] pt-5">
-          <h3 className="font-serif-display text-sm font-semibold uppercase tracking-[0.14em] text-[var(--color-oxblood)]">
-            Made-to-Measure Garments
-          </h3>
-          <p className="mt-2 text-sm">
-            {content.madeToMeasure || "Made-to-measure pieces are cut specifically to your individual proportions and are final sale, unless the garment arrives damaged during transit or with an atelier manufacturing defect."}
-          </p>
+        <div>
+          <h2 className="font-semibold uppercase tracking-[0.08em] text-[var(--color-charcoal)]">Made to Measure</h2>
+          <p className="mt-1.5">{content.madeToMeasure}</p>
         </div>
-
-        <div className="border-t border-[var(--color-line)] pt-5">
-          <h3 className="font-serif-display text-sm font-semibold uppercase tracking-[0.14em] text-[var(--color-oxblood)]">
-            How to Request
-          </h3>
-          <p className="mt-2 text-sm">
-            {content.instructions || "To initiate a return or exchange, please reach out to our studio via WhatsApp or email with your Order Reference Number."}
-          </p>
+        <div>
+          <h2 className="font-semibold uppercase tracking-[0.08em] text-[var(--color-charcoal)]">How to Initiate a Return</h2>
+          <p className="mt-1.5">{content.instructions}</p>
+        </div>
+        <div>
+          <h2 className="font-semibold uppercase tracking-[0.08em] text-[var(--color-charcoal)]">Refund Processing Timeline</h2>
+          <p className="mt-1.5">{content.refundTimeline}</p>
+        </div>
+        <div>
+          <h2 className="font-semibold uppercase tracking-[0.08em] text-[var(--color-charcoal)]">Cancellation Policy</h2>
+          <p className="mt-1.5">{content.cancellation}</p>
         </div>
       </div>
     </main>

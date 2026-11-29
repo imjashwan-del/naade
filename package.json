@@ -2,18 +2,19 @@
   "name": "nextjs-postgresql-template",
   "private": true,
   "scripts": {
-    "dev": "node scripts/migrate-upi-verification.cjs && npm run admin:create && next dev",
-    "build": "next build",
+    "dev": "npm run admin:create && npm run db:seed && next dev",
+    "build": "next build --webpack",
     "start": "next start",
-    "lint": "eslint .",
+    "lint": "eslint src",
     "typecheck": "tsc --noEmit",
     "admin:create": "node scripts/create-admin.cjs",
-    "migrate:upi": "node scripts/migrate-upi-verification.cjs",
+    "db:seed": "node scripts/seed-products.cjs",
     "db:generate": "drizzle-kit generate",
     "db:push": "drizzle-kit push"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.8",
+    "@netlify/blobs": "^10.7.13",
     "@types/bcryptjs": "^2.4.6",
     "bcryptjs": "^3.0.3",
     "dotenv": "17.3.1",

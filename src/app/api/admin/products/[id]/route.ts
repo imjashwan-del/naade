@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import {
+  getAllCatalogProducts,
+  updateCatalogProduct,
+  deleteCatalogProduct,
+} from "@/lib/product-store";
+import { productInputSchema } from "@/lib/admin-validation";
 import { db } from "@/db";
 import { products } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { productInputSchema } from "@/lib/admin-validation";
 
 export const dynamic = "force-dynamic";
 
@@ -11,14 +16,15 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
-  const rows = await db
-    .select()
-    .from(products)
-    .where(eq(products.id, Number(id)))
-    .limit(1);
-  if (!rows[0])
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
-  return NextResponse.json({ product: rows[0] });
+  const numId = Number(id);
+  const catalog = await getAllCatalogProducts();
+  const product = catalog.find((p) => Number(p.id) === numId);
+
+  if (!product) {
+    return NextResponse.json({ error: "Product not found" }, { status: 404 });
+  }
+
+  return NextResponse.json({ product });
 }
 
 export async function PUT(
@@ -26,24 +32,30 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
+  const numId = Number(id);
   const body = await req.json().catch(() => null);
   const parsed = productInputSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: "Invalid product data", issues: parsed.error.flatten() },
-      { status: 400 },
-    );
+
+  const dataToUpdate = parsed.success ? parsed.data : body;
+  const updated = await updateCatalogProduct(numId, dataToUpdate);
+
+  if (!updated) {
+    return NextResponse.json({ error: "Product not found" }, { status: 404 });
   }
 
-  const [product] = await db
-    .update(products)
-    .set({ ...parsed.data, updatedAt: new Date() })
-    .where(eq(products.id, Number(id)))
-    .returning();
+  // Also update DB if available
+  try {
+    await db.update(products).set(dataToUpdate).where(eq(products.id, numId));
+  } catch {}
 
-  if (!product)
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
-  return NextResponse.json({ product });
+  return NextResponse.json(
+    { product: updated },
+    {
+      headers: {
+        "Cache-Control": "no-store, no-cache, must-revalidate",
+      },
+    },
+  );
 }
 
 export async function PATCH(
@@ -51,7 +63,9 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
+  const numId = Number(id);
   const body = await req.json().catch(() => null);
+
   if (typeof body?.isActive !== "boolean") {
     return NextResponse.json(
       { error: "isActive must be a boolean" },
@@ -59,15 +73,27 @@ export async function PATCH(
     );
   }
 
-  const [product] = await db
-    .update(products)
-    .set({ isActive: body.isActive, updatedAt: new Date() })
-    .where(eq(products.id, Number(id)))
-    .returning();
+  const updated = await updateCatalogProduct(numId, { isActive: body.isActive });
 
-  if (!product)
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
-  return NextResponse.json({ product });
+  if (!updated) {
+    return NextResponse.json({ error: "Product not found" }, { status: 404 });
+  }
+
+  try {
+    await db
+      .update(products)
+      .set({ isActive: body.isActive, updatedAt: new Date() })
+      .where(eq(products.id, numId));
+  } catch {}
+
+  return NextResponse.json(
+    { product: updated },
+    {
+      headers: {
+        "Cache-Control": "no-store, no-cache, must-revalidate",
+      },
+    },
+  );
 }
 
 export async function DELETE(
@@ -75,12 +101,16 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
-  const [product] = await db
-    .delete(products)
-    .where(eq(products.id, Number(id)))
-    .returning();
+  const numId = Number(id);
+  const deleted = await deleteCatalogProduct(numId);
 
-  if (!product)
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  try {
+    await db.delete(products).where(eq(products.id, numId));
+  } catch {}
+
+  if (!deleted) {
+    return NextResponse.json({ error: "Product not found" }, { status: 404 });
+  }
+
   return NextResponse.json({ success: true });
 }

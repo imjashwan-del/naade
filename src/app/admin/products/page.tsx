@@ -12,14 +12,15 @@ export default function AdminProductsPage() {
 
   async function load() {
     setLoading(true);
-    const res = await fetch("/api/admin/products");
+    const res = await fetch(`/api/admin/products?_t=${Date.now()}`, {
+      cache: "no-store",
+    });
     const data = await res.json();
     setProducts(data.products ?? []);
     setLoading(false);
   }
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
   }, []);
 
@@ -97,7 +98,18 @@ export default function AdminProductsPage() {
             <tbody>
               {products.map((product) => (
                 <tr key={product.id} className="border-b border-black/5">
-                  <td className="py-3 pr-4 font-medium">{product.name}</td>
+                  <td className="py-3 pr-4 font-medium">
+                    <div className="flex items-center gap-3">
+                      {product.mainImageUrl ? (
+                        <img
+                          src={product.mainImageUrl}
+                          alt=""
+                          className="h-10 w-10 object-cover border border-black/10 rounded flex-none"
+                        />
+                      ) : null}
+                      <span>{product.name}</span>
+                    </div>
+                  </td>
                   <td className="py-3 pr-4 capitalize">{product.category}</td>
                   <td className="py-3 pr-4">{formatPrice(product.price)}</td>
                   <td className="py-3 pr-4">{product.inventoryQuantity}</td>

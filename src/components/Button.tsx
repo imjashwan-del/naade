@@ -7,10 +7,10 @@ const base =
   "inline-flex items-center justify-center gap-2 px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50";
 
 const variants: Record<Variant, string> = {
-  primary: "bg-[var(--color-charcoal)] text-[var(--color-ivory)] hover:bg-black",
-  secondary: "bg-[var(--color-ivory)] text-[var(--color-charcoal)] hover:bg-white",
+  primary: "bg-[#2a1a12] !text-[#ffffff] hover:bg-[#5a1a1f] border border-[#2a1a12]",
+  secondary: "bg-transparent !text-[#2a1a12] hover:bg-[#2a1a12] hover:!text-[#ffffff] border border-[#2a1a12]",
   outline:
-    "border border-[var(--color-charcoal)] text-[var(--color-charcoal)] hover:bg-[var(--color-charcoal)] hover:text-[var(--color-ivory)]",
+    "border border-[#2a1a12] text-[#2a1a12] hover:bg-[#2a1a12] hover:!text-[#ffffff]",
 };
 
 export function Button({

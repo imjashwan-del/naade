@@ -1,4 +1,3 @@
-import { cache } from "react";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { siteContent } from "@/db/schema";
@@ -17,22 +16,20 @@ const defaults = Object.fromEntries(
   ]),
 ) as Record<SiteContentPageId, SiteContentValues>;
 
-export const getSiteContent = cache(async function getSiteContent(
-  pageId: SiteContentPageId,
-) {
+export async function getSiteContent(pageId: SiteContentPageId) {
   try {
     const [saved] = await db
       .select({ content: siteContent.content })
       .from(siteContent)
       .where(eq(siteContent.pageId, pageId))
       .limit(1);
-
     return { ...defaults[pageId], ...(saved?.content ?? {}) };
-  } catch (error) {
-    console.error(`Failed to load site content for ${pageId}:`, error);
+  } catch (e) {
+    // If DB connection fails (e.g., no Postgres instance), fall back to defaults only.
+    console.warn('getSiteContent DB error, falling back to defaults:', e);
     return defaults[pageId];
   }
-});
+}
 
 export async function getAllSiteContent() {
   try {
@@ -47,9 +44,8 @@ export async function getAllSiteContent() {
         { ...defaults[page.id], ...(savedContent.get(page.id) ?? {}) },
       ]),
     ) as Record<SiteContentPageId, SiteContentValues>;
-  } catch (error) {
-    console.error("Failed to load all site content:", error);
+  } catch (e) {
+    console.warn("getAllSiteContent DB error, falling back to defaults:", e);
     return defaults;
   }
 }
-

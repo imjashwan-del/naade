@@ -1,28 +1,38 @@
-# Launch Checklist
+# Production Launch Checklist
 
-## Production Database
+## 1. Production Database
+- Disable embedded PGlite for cloud deployment: Set `LOCAL_PGLITE=0`.
+- Provide the production Supabase / PostgreSQL `DATABASE_URL` (with pooling enabled).
+- Apply database migrations: `npm run db:push` or apply migrations in `drizzle/`.
+- Seed the initial production admin user: `npm run admin:create`.
+- Ensure `ADMIN_SESSION_SECRET` is set to a 32+ character random string in production environment settings.
 
-- Do not deploy the local PGlite data directory. Set `LOCAL_PGLITE=0` and provide a managed PostgreSQL `DATABASE_URL`.
-- Generate schema migrations with `npm run db:generate`; apply them to PostgreSQL with `npm run db:push` before deploying.
-- Configure automated database backups with the selected database provider and test a restore.
-- Set a unique `ADMIN_SESSION_SECRET` and strong admin password in the production environment.
+## 2. Product Image Storage (Supabase)
+- In Supabase Dashboard, create a storage bucket named `product-images` (or as configured in `SUPABASE_STORAGE_BUCKET`).
+- Mark the `product-images` bucket as **Public** so product images are accessible to website visitors.
+- Add `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to production environment variables.
 
-## Product Image Storage
+## 3. PhonePe Payment Gateway (V2 OAuth2)
+- Register and complete KYB on the PhonePe Merchant Portal.
+- Set `PHONEPE_CLIENT_ID`, `PHONEPE_CLIENT_SECRET`, and `PHONEPE_CLIENT_VERSION=1`.
+- Set `PHONEPE_ENV=PRODUCTION`.
+- Configure webhook URL in PhonePe developer dashboard: `https://your-domain.com/api/checkout/webhook`.
 
-- Create a public Supabase Storage bucket named by `SUPABASE_STORAGE_BUCKET` (default `product-images`).
-- Set `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in the server environment. Never expose the service-role key to the browser.
-- Local development falls back to `public/uploads`; production uploads fail closed if Supabase Storage is not configured.
-- Replace the demo product photos and descriptions with approved product assets and accurate inventory before launch.
+## 4. Email Notifications (Resend)
+- Add and verify your custom sending domain in [Resend](https://resend.com).
+- Configure `RESEND_API_KEY` and set `ORDER_EMAIL_FROM="NAADE <orders@your-domain.com>"`.
+- Customers receive instant confirmation emails upon payment, and status updates when orders are shipped.
 
-## Email And Domain
+## 5. Domain, Legal & SEO
+- Set `NEXT_PUBLIC_SITE_URL` to your production canonical HTTPS domain (e.g. `https://naade.in`).
+- Verify that legal pages are populated:
+  - `/privacy` (Privacy Policy)
+  - `/terms` (Terms and Conditions)
+  - `/returns` (Returns, Cancellations & Refund Timelines)
+  - `/contact` (Registered business address, phone, and Grievance Officer details)
+- Review metadata, OpenGraph tags, and sitemap at `/sitemap.xml`.
 
-- Verify a sending domain with Resend, then configure `RESEND_API_KEY` and `ORDER_EMAIL_FROM`.
-- Set `NEXT_PUBLIC_SITE_URL` to the canonical HTTPS domain. It is used for metadata, sitemap URLs, and robots declarations.
-- Order-status emails are sent when staff change an order's fulfilment status; without Resend settings, order updates still save but no email is sent.
-
-## Release Checks
-
-- Configure Razorpay test/live keys separately; this project intentionally requires online payment and has no cash-on-delivery path.
-- Test checkout success, failure, cancellation, stock updates, shipment tracking, and customer email delivery in the payment provider's test mode.
-- Confirm privacy, terms, shipping, returns, GST/invoice details, and customer support contacts match the business before launch.
-- Run `npm run typecheck`, `npm run lint`, and `npm run build`; review production logs and confirm the health endpoint before accepting orders.
+## 6. Pre-Launch Verification
+- Run `npm run typecheck`, `npm run lint`, and `npm run build`.
+- Test an end-to-end checkout transaction with PhonePe Sandbox.
+- Verify that admin login, product editing, image uploads, and order status tracking work as expected.

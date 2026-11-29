@@ -1,6 +1,7 @@
 "use client";
 
 import { startTransition, useEffect, useState, use } from "react";
+import { useRouter } from "next/navigation";
 import { formatDate, formatPrice } from "@/lib/format";
 import type { Order, OrderItem } from "@/db/schema";
 import { orderStatusValues, paymentStatusValues } from "@/lib/admin-validation";
@@ -13,14 +14,72 @@ export default function AdminOrderDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
+  const router = useRouter();
   const [order, setOrder] = useState<OrderWithItems | null>(null);
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [tracking, setTracking] = useState({
     carrier: "",
     number: "",
     url: "",
   });
   const [notice, setNotice] = useState<string | null>(null);
+  const [pushingToShiprocket, setPushingToShiprocket] = useState(false);
+
+  async function handleOrderReadyShiprocket() {
+    if (!order) return;
+    const ok = window.confirm(
+      `Mark order ${order.orderNumber} as READY and push directly to Shiprocket?`
+    );
+    if (!ok) return;
+
+    setPushingToShiprocket(true);
+    setNotice(null);
+
+    try {
+      const res = await fetch(`/api/admin/orders/${id}/shiprocket`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        setNotice(`✓ ${data.message || "Order is READY and sent to Shiprocket!"}`);
+        await load();
+      } else {
+        setNotice(`⚠️ ${data.error || "Failed to push to Shiprocket."}`);
+      }
+    } catch {
+      setNotice("⚠️ Network error communicating with Shiprocket API.");
+    } finally {
+      setPushingToShiprocket(false);
+    }
+  }
+
+  async function handleDeleteOrder() {
+    if (!order) return;
+    const ok = window.confirm(
+      `Permanently delete order ${order.orderNumber}? This action cannot be undone.`
+    );
+    if (!ok) return;
+
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/admin/orders/${id}`, {
+        method: "DELETE",
+      });
+      if (res.ok) {
+        router.push("/admin/orders");
+      } else {
+        alert("Failed to delete order.");
+        setDeleting(false);
+      }
+    } catch {
+      alert("Network error.");
+      setDeleting(false);
+    }
+  }
 
   async function load() {
     const res = await fetch(`/api/admin/orders/${id}`);
@@ -86,10 +145,22 @@ export default function AdminOrderDetailPage({
 
   return (
     <div className="max-w-3xl">
-      <h1 className="font-serif-display text-2xl">Order {order.orderNumber}</h1>
-      <p className="mt-1 text-xs text-black/50">
-        Placed {formatDate(order.createdAt)}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="font-serif-display text-2xl">Order {order.orderNumber}</h1>
+          <p className="mt-1 text-xs text-black/50">
+            Placed {formatDate(order.createdAt)}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={handleDeleteOrder}
+          disabled={deleting}
+          className="px-4 py-2 text-xs font-semibold uppercase tracking-wider bg-red-700 text-white hover:bg-red-800 transition-colors shadow-sm disabled:opacity-50"
+        >
+          {deleting ? "Deleting…" : "Delete Order"}
+        </button>
+      </div>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
         <div>
@@ -110,37 +181,51 @@ export default function AdminOrderDetailPage({
         </div>
       </div>
 
-      {/* Payment Verification Record */}
-      <div className="mt-6 rounded-sm border border-[var(--color-line)] bg-emerald-50/60 p-4 text-xs text-emerald-950">
-        <p className="font-semibold uppercase tracking-[0.1em] text-emerald-900">
-          Payment Verification Record
-        </p>
-        <div className="mt-2 grid gap-2 sm:grid-cols-3">
-          <div>
-            <span className="text-[var(--color-charcoal)]/60">Payment:</span>
-            <span className="ml-1.5 font-bold uppercase text-emerald-900">{order.paymentStatus}</span>
-          </div>
-          <div>
-            <span className="text-[var(--color-charcoal)]/60">Bank UTR / Ref:</span>
-            <span className="ml-1.5 font-mono font-medium">{order.verifiedTransactionReference || "—"}</span>
-          </div>
-          <div>
-            <span className="text-[var(--color-charcoal)]/60">Verified Date:</span>
-            <span className="ml-1.5">{order.verifiedAt ? formatDate(order.verifiedAt) : formatDate(order.createdAt)}</span>
-          </div>
-        </div>
-        {order.verifiedByAdminEmail && (
-          <p className="mt-1.5 text-[11px] text-[var(--color-charcoal)]/60">
-            Verified by: {order.verifiedByAdminEmail}
-          </p>
-        )}
-      </div>
-
       {notice ? (
-        <p role="status" className="mt-5 text-sm text-[var(--color-maroon)]">
+        <p role="status" className="mt-5 text-sm font-medium text-[var(--color-maroon)]">
           {notice}
         </p>
       ) : null}
+
+      {/* Shiprocket Fulfillment Panel */}
+      <div className="mt-6 border border-indigo-200 bg-indigo-50/60 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="font-serif-display text-base font-semibold text-indigo-950">
+                Shiprocket Logistics
+              </span>
+              {order.trackingCarrier?.toLowerCase().includes("shiprocket") && (
+                <span className="bg-indigo-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                  Synced
+                </span>
+              )}
+            </div>
+            <p className="mt-1 text-xs text-indigo-900/70">
+              {order.trackingCarrier?.toLowerCase().includes("shiprocket")
+                ? `Order is synced with Shiprocket. Tracking ID: ${order.trackingNumber || "Assigned"}`
+                : "Clicking 'Order Ready' creates the shipment in your Shiprocket App for pickup."}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            disabled={saving || pushingToShiprocket || order.orderStatus === "READY"}
+            onClick={handleOrderReadyShiprocket}
+            className={`px-5 py-2.5 text-xs font-bold uppercase tracking-wider transition-all shadow-sm ${
+              order.orderStatus === "READY"
+                ? "bg-emerald-700 text-white cursor-default"
+                : "bg-indigo-700 text-white hover:bg-indigo-800 disabled:opacity-50"
+            }`}
+          >
+            {pushingToShiprocket
+              ? "Pushing to Shiprocket…"
+              : order.orderStatus === "READY"
+                ? "✓ Order Ready (In Shiprocket)"
+                : "🚀 Mark Order Ready & Push to Shiprocket"}
+          </button>
+        </div>
+      </div>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
         <label className="flex flex-col gap-1.5">

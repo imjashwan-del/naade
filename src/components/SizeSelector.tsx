@@ -19,8 +19,8 @@ export function SizeSelector({
           aria-pressed={selected === size}
           className={`h-11 min-w-[44px] px-3 text-xs font-semibold uppercase tracking-[0.08em] transition-colors ${
             selected === size
-              ? "bg-[var(--color-charcoal)] text-[var(--color-ivory)]"
-              : "border border-[var(--color-charcoal)]/30 text-[var(--color-charcoal)] hover:border-[var(--color-charcoal)]"
+              ? "bg-[#2a1a12] !text-[#ffffff] border border-[#2a1a12]"
+              : "border border-[var(--color-charcoal)]/30 text-[var(--color-charcoal)] hover:border-[var(--color-charcoal)] bg-transparent"
           }`}
         >
           {size}

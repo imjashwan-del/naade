@@ -10,182 +10,295 @@ type OrderWithItems = Order & { items: OrderItem[] };
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<OrderWithItems[]>([]);
   const [loading, setLoading] = useState(true);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [pushingId, setPushingId] = useState<number | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
 
-  useEffect(() => {
+  async function handleQuickReady(order: OrderWithItems) {
+    const ok = window.confirm(
+      `Mark order ${order.orderNumber} as READY and push directly to Shiprocket?`
+    );
+    if (!ok) return;
+
+    setPushingId(order.id);
+    setMessage(null);
+
+    try {
+      const res = await fetch(`/api/admin/orders/${order.id}/shiprocket`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        setMessage(`Order ${order.orderNumber} is READY and sent to Shiprocket!`);
+        loadOrders();
+      } else {
+        alert(data?.error || "Failed to push to Shiprocket.");
+      }
+    } catch {
+      alert("Network error pushing to Shiprocket.");
+    } finally {
+      setPushingId(null);
+    }
+  }
+
+  function loadOrders() {
+    setLoading(true);
     fetch("/api/admin/orders")
       .then((res) => res.json())
       .then((data) => setOrders(data.orders ?? []))
       .finally(() => setLoading(false));
+  }
+
+  useEffect(() => {
+    loadOrders();
   }, []);
 
+  async function handleDeleteSingle(order: OrderWithItems) {
+    const confirmDelete = window.confirm(
+      `Are you sure you want to permanently delete order ${order.orderNumber} for ${order.customerName}?`
+    );
+    if (!confirmDelete) return;
+
+    setDeletingId(order.id);
+    setMessage(null);
+
+    try {
+      const res = await fetch(`/api/admin/orders/${order.id}`, {
+        method: "DELETE",
+      });
+      if (res.ok) {
+        setOrders((prev) => prev.filter((o) => o.id !== order.id));
+        setSelectedIds((prev) => prev.filter((id) => id !== order.id));
+        setMessage(`Order ${order.orderNumber} deleted successfully.`);
+      } else {
+        const data = await res.json().catch(() => null);
+        alert(data?.error || "Failed to delete order.");
+      }
+    } catch {
+      alert("Network error deleting order.");
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
+  async function handleDeleteSelected() {
+    if (selectedIds.length === 0) return;
+    const confirmDelete = window.confirm(
+      `Are you sure you want to permanently delete ${selectedIds.length} selected orders?`
+    );
+    if (!confirmDelete) return;
+
+    setBulkDeleting(true);
+    setMessage(null);
+
+    try {
+      const res = await fetch("/api/admin/orders", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: selectedIds }),
+      });
+      if (res.ok) {
+        setOrders((prev) => prev.filter((o) => !selectedIds.includes(o.id)));
+        setMessage(`${selectedIds.length} orders deleted successfully.`);
+        setSelectedIds([]);
+      } else {
+        const data = await res.json().catch(() => null);
+        alert(data?.error || "Failed to delete selected orders.");
+      }
+    } catch {
+      alert("Network error deleting orders.");
+    } finally {
+      setBulkDeleting(false);
+    }
+  }
+
+  function toggleSelectAll() {
+    if (selectedIds.length === orders.length) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(orders.map((o) => o.id));
+    }
+  }
+
+  function toggleSelectOne(id: number) {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  }
+
   return (
-    <div className="space-y-6">
-      {/* Header & Tabs */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="max-w-[1440px]">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-maroon)]">
-            Store Orders
-          </p>
           <h1 className="font-serif-display text-2xl text-[var(--color-charcoal)]">
-            Confirmed Orders
+            Orders
           </h1>
-          <p className="mt-1 text-xs text-[var(--color-charcoal)]/60">
-            This section contains only orders whose payment has been manually verified (PAID).
+          <p className="text-xs text-[var(--color-charcoal)]/60 mt-0.5">
+            Manage, fulfill, and clean up test orders. Total: {orders.length}
           </p>
         </div>
-        <Link
-          href="/admin/pending-payments"
-          className="w-fit bg-amber-800 text-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.08em] hover:bg-amber-900 transition-colors"
-        >
-          Inspect Pending Payments →
-        </Link>
+
+        {selectedIds.length > 0 && (
+          <div className="flex items-center gap-3">
+            <span className="text-xs font-medium text-[var(--color-charcoal)]/70">
+              {selectedIds.length} selected
+            </span>
+            <button
+              type="button"
+              onClick={handleDeleteSelected}
+              disabled={bulkDeleting}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold uppercase tracking-wider bg-red-700 text-white hover:bg-red-800 transition-colors shadow-sm disabled:opacity-50"
+            >
+              {bulkDeleting ? "Deleting…" : `Delete Selected (${selectedIds.length})`}
+            </button>
+          </div>
+        )}
       </div>
 
-      {/* Tabs */}
-      <div className="flex gap-2 border-b border-[var(--color-line)] pb-3 text-xs font-semibold uppercase tracking-[0.1em]">
-        <Link
-          href="/admin/orders"
-          className="bg-[var(--color-charcoal)] text-[var(--color-ivory)] px-3 py-1.5"
-        >
-          Confirmed Orders ({orders.length})
-        </Link>
-        <Link
-          href="/admin/pending-payments"
-          className="text-[var(--color-charcoal)]/60 hover:text-[var(--color-charcoal)] px-3 py-1.5 transition-colors"
-        >
-          Pending Payments
-        </Link>
-        <Link
-          href="/admin/pending-payments?status=cancelled_expired"
-          className="text-[var(--color-charcoal)]/60 hover:text-[var(--color-charcoal)] px-3 py-1.5 transition-colors"
-        >
-          Cancelled / Expired
-        </Link>
-      </div>
+      {message && (
+        <div className="mt-4 p-3 bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs flex items-center justify-between">
+          <span>✓ {message}</span>
+          <button
+            type="button"
+            onClick={() => setMessage(null)}
+            className="text-emerald-800 hover:opacity-70 font-bold ml-4"
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       {loading ? (
-        <p className="py-8 text-sm text-[var(--color-charcoal)]/50">Loading confirmed orders…</p>
+        <p className="mt-8 text-sm text-[var(--color-charcoal)]/50">Loading orders…</p>
       ) : orders.length === 0 ? (
-        <div className="border border-dashed border-[var(--color-line)] py-12 text-center text-sm text-[var(--color-charcoal)]/60">
-          No confirmed orders yet. All unverified payments appear under{" "}
-          <Link href="/admin/pending-payments" className="font-semibold underline">
-            Pending Payments
-          </Link>
-          .
+        <div className="mt-8 border border-[var(--color-line)] p-8 text-center bg-white/40">
+          <p className="font-serif-display text-xl text-[var(--color-charcoal)]">No orders yet</p>
+          <p className="mt-1 text-xs text-[var(--color-charcoal)]/60">
+            Orders placed on the store will automatically appear here.
+          </p>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-sm border border-[var(--color-line)] bg-white">
+        <div className="mt-6 overflow-x-auto border border-[var(--color-line)] bg-white/60">
           <table className="w-full min-w-[920px] border-collapse text-sm">
             <thead>
-              <tr className="border-b border-[var(--color-line)] bg-[var(--color-offwhite)]/50 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--color-charcoal)]/60">
-                <th className="py-3.5 px-4">Order Ref</th>
-                <th className="py-3.5 px-4">Customer Details</th>
-                <th className="py-3.5 px-4">Items &amp; Measurements</th>
-                <th className="py-3.5 px-4">Amount</th>
-                <th className="py-3.5 px-4">Payment Status</th>
-                <th className="py-3.5 px-4">Payment Verification</th>
-                <th className="py-3.5 px-4">Fulfilment</th>
-                <th className="py-3.5 px-4 text-right">Action</th>
+              <tr className="border-b border-[var(--color-line)] bg-[var(--color-offwhite)]/40 text-left text-[11px] uppercase tracking-[0.08em] text-[var(--color-charcoal)]/60">
+                <th className="py-3 px-4 w-10">
+                  <input
+                    type="checkbox"
+                    aria-label="Select all orders"
+                    checked={orders.length > 0 && selectedIds.length === orders.length}
+                    onChange={toggleSelectAll}
+                    className="cursor-pointer"
+                  />
+                </th>
+                <th className="py-3 pr-4">Order Ref</th>
+                <th className="py-3 pr-4">Customer</th>
+                <th className="py-3 pr-4">Products</th>
+                <th className="py-3 pr-4">Amount</th>
+                <th className="py-3 pr-4">Payment</th>
+                <th className="py-3 pr-4">Status</th>
+                <th className="py-3 pr-4">Date</th>
+                <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {orders.map((order) => (
-                <tr key={order.id} className="border-b border-[var(--color-line)] align-top hover:bg-black/[0.01]">
-                  {/* Order Reference */}
-                  <td className="py-4 px-4 font-mono font-medium text-xs text-[var(--color-charcoal)]">
-                    {order.orderNumber}
-                  </td>
+              {orders.map((order) => {
+                const isSelected = selectedIds.includes(order.id);
+                const isDeleting = deletingId === order.id;
 
-                  {/* Customer Details */}
-                  <td className="py-4 px-4 text-xs text-[var(--color-charcoal)]">
-                    <p className="font-semibold text-sm">{order.customerName}</p>
-                    <p className="text-[var(--color-charcoal)]/70">{order.phone}</p>
-                    <p className="text-[var(--color-charcoal)]/60">{order.email}</p>
-                    <p className="mt-1 text-[11px] text-[var(--color-charcoal)]/65 leading-tight">
-                      {order.address}, {order.city}, {order.state} - {order.pincode}
-                    </p>
-                  </td>
-
-                  {/* Items */}
-                  <td className="py-4 px-4 text-xs text-[var(--color-charcoal)]/80">
-                    <div className="space-y-1 max-w-[220px]">
-                      {order.items.map((item) => (
-                        <div key={item.id} className="border-b border-black/5 pb-1 last:border-0">
-                          <p className="font-medium text-[var(--color-charcoal)]">
-                            {item.productName} &times; {item.quantity}
-                          </p>
-                          <p className="text-[11px] text-[var(--color-charcoal)]/60">
-                            {item.isMadeToMeasure
-                              ? "Made to Measure (MTM)"
-                              : item.size
-                                ? `Size: ${item.size}`
-                                : "Standard"}
-                          </p>
-                          {item.isMadeToMeasure && item.measurements && (
-                            <div className="text-[10px] text-[var(--color-charcoal)]/60">
-                              {Object.entries(item.measurements)
-                                .map(([k, v]) => `${k}: ${v}"`)
-                                .join(", ")}
-                            </div>
-                          )}
+                return (
+                  <tr
+                    key={order.id}
+                    className={`border-b border-[var(--color-line)] align-top transition-colors ${
+                      isSelected ? "bg-amber-50/60" : "hover:bg-black/[0.015]"
+                    }`}
+                  >
+                    <td className="py-3.5 px-4">
+                      <input
+                        type="checkbox"
+                        aria-label={`Select order ${order.orderNumber}`}
+                        checked={isSelected}
+                        onChange={() => toggleSelectOne(order.id)}
+                        className="cursor-pointer"
+                      />
+                    </td>
+                    <td className="py-3.5 pr-4 font-mono font-medium text-xs text-[var(--color-charcoal)]">
+                      {order.orderNumber}
+                    </td>
+                    <td className="py-3.5 pr-4">
+                      <p className="font-medium text-[var(--color-charcoal)]">{order.customerName}</p>
+                      <p className="text-xs text-[var(--color-charcoal)]/60">{order.phone}</p>
+                      <p className="text-xs text-[var(--color-charcoal)]/60">{order.email}</p>
+                    </td>
+                    <td className="py-3.5 pr-4 text-xs text-[var(--color-charcoal)]/80">
+                      {(order.items || []).map((item) => (
+                        <div key={item.id} className="py-0.5">
+                          {item.productName} &times; {item.quantity}
+                          {item.isMadeToMeasure ? " (MTM)" : item.size ? ` (${item.size})` : ""}
                         </div>
                       ))}
-                    </div>
-                  </td>
-
-                  {/* Amount */}
-                  <td className="py-4 px-4 whitespace-nowrap font-semibold text-sm text-[var(--color-charcoal)]">
-                    {formatPrice(order.total)}
-                  </td>
-
-                  {/* Payment Status */}
-                  <td className="py-4 px-4 whitespace-nowrap">
-                    <span className="inline-block rounded bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-900 border border-emerald-200">
-                      PAID
-                    </span>
-                  </td>
-
-                  {/* Payment Verification Info */}
-                  <td className="py-4 px-4 text-xs text-[var(--color-charcoal)]/70 whitespace-nowrap">
-                    <p className="font-medium text-[11px] text-[var(--color-charcoal)]">
-                      {order.verifiedAt ? formatDate(order.verifiedAt) : formatDate(order.createdAt)}
-                    </p>
-                    {order.verifiedTransactionReference && (
-                      <p className="font-mono text-[10px] text-emerald-800 mt-0.5">
-                        Ref: {order.verifiedTransactionReference}
-                      </p>
-                    )}
-                    {order.verifiedByAdminEmail && (
-                      <p className="text-[10px] text-[var(--color-charcoal)]/50 mt-0.5">
-                        By: {order.verifiedByAdminEmail}
-                      </p>
-                    )}
-                  </td>
-
-                  {/* Fulfilment Status */}
-                  <td className="py-4 px-4 text-xs whitespace-nowrap">
-                    <span className="inline-block rounded bg-black/5 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--color-charcoal)]">
-                      {order.orderStatus}
-                    </span>
-                    {order.trackingNumber && (
-                      <p className="mt-1 font-mono text-[10px] text-[var(--color-charcoal)]/60">
-                        {order.trackingCarrier ? `${order.trackingCarrier}: ` : ""}
-                        {order.trackingNumber}
-                      </p>
-                    )}
-                  </td>
-
-                  {/* Action */}
-                  <td className="py-4 px-4 text-right whitespace-nowrap">
-                    <Link
-                      href={`/admin/orders/${order.id}`}
-                      className="text-xs font-semibold uppercase tracking-[0.08em] text-[var(--color-charcoal)] underline hover:text-[var(--color-maroon)]"
-                    >
-                      Manage →
-                    </Link>
-                  </td>
-                </tr>
-              ))}
+                    </td>
+                    <td className="py-3.5 pr-4 font-medium whitespace-nowrap text-[var(--color-charcoal)]">
+                      {formatPrice(order.total)}
+                    </td>
+                    <td className="py-3.5 pr-4">
+                      <span
+                        className={`inline-block px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider border ${
+                          order.paymentStatus === "PAID"
+                            ? "bg-emerald-50 text-emerald-800 border-emerald-300"
+                            : "bg-amber-50 text-amber-800 border-amber-300"
+                        }`}
+                      >
+                        {order.paymentStatus}
+                      </span>
+                    </td>
+                    <td className="py-3.5 pr-4">
+                      <span className="text-xs text-[var(--color-charcoal)]/80">
+                        {order.orderStatus}
+                      </span>
+                    </td>
+                    <td className="py-3.5 pr-4 text-xs text-[var(--color-charcoal)]/60 whitespace-nowrap">
+                      {formatDate(order.createdAt)}
+                    </td>
+                    <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                      <div className="flex items-center justify-end gap-2.5">
+                        {order.orderStatus !== "READY" &&
+                          order.orderStatus !== "SHIPPED" &&
+                          order.orderStatus !== "DELIVERED" && (
+                            <button
+                              type="button"
+                              disabled={pushingId === order.id}
+                              onClick={() => handleQuickReady(order)}
+                              className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider bg-indigo-700 text-white hover:bg-indigo-800 transition-colors shadow-2xs disabled:opacity-50"
+                              title="Send order to Shiprocket App"
+                            >
+                              {pushingId === order.id ? "Pushing…" : "Order Ready 🚀"}
+                            </button>
+                          )}
+                        <Link
+                          href={`/admin/orders/${order.id}`}
+                          className="text-xs font-semibold uppercase tracking-wider text-[var(--color-charcoal)] hover:underline"
+                        >
+                          Manage
+                        </Link>
+                        <button
+                          type="button"
+                          disabled={isDeleting}
+                          onClick={() => handleDeleteSingle(order)}
+                          className="text-xs font-semibold uppercase tracking-wider text-red-600 hover:text-red-800 hover:underline disabled:opacity-50"
+                        >
+                          {isDeleting ? "…" : "Delete"}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

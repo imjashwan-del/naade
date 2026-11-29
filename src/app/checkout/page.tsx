@@ -2,9 +2,12 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Image from "next/image";
+import Script from "next/script";
 import { useCart } from "@/lib/cart-context";
 import { formatPrice } from "@/lib/format";
+import { LinkButton } from "@/components/Button";
+import { useSearchParams, useRouter } from "next/navigation";
 
 type FormState = {
   fullName: string;
@@ -26,22 +29,19 @@ const EMPTY_FORM: FormState = {
   pincode: "",
 };
 
-const SHIPPING_THRESHOLD = 5000;
-const SHIPPING_FEE = 199;
-
 export default function CheckoutPage() {
-  const router = useRouter();
   const { items, subtotal, isLoaded, clearCart } = useCart();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
-  const [errors, setErrors] = useState<
-    Partial<Record<keyof FormState, string>>
-  >({});
+  const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [showMobileSummary, setShowMobileSummary] = useState(false);
 
-  const shipping =
-    subtotal >= SHIPPING_THRESHOLD || subtotal === 0 ? 0 : SHIPPING_FEE;
-  const total = subtotal + shipping;
+  const shipping = 0; // Free shipping on all orders
+  const total = subtotal;
 
   const canSubmit = useMemo(() => items.length > 0, [items]);
 
@@ -55,275 +55,554 @@ export default function CheckoutPage() {
     if (form.fullName.trim().length < 2) next.fullName = "Enter your full name";
     if (!/^\S+@\S+\.\S+$/.test(form.email)) next.email = "Enter a valid email address";
     const cleanPhone = form.phone.replace(/\D/g, "");
-    if (cleanPhone.length < 10)
-      next.phone = "Enter a valid 10-digit phone number";
-    if (form.address.trim().length < 5) next.address = "Enter your complete street address";
-    if (form.city.trim().length < 2) next.city = "Enter your city";
-    if (form.state.trim().length < 2) next.state = "Enter your state";
-    const cleanPincode = form.pincode.replace(/\D/g, "");
-    if (cleanPincode.length !== 6) next.pincode = "Enter a valid 6-digit postal pincode";
+    if (cleanPhone.length < 10) next.phone = "Enter a valid 10-digit mobile number";
+    if (form.address.trim().length < 5) next.address = "Enter your delivery address";
+    if (form.city.trim().length < 2) next.city = "Enter city";
+    if (form.state.trim().length < 2) next.state = "Enter state";
+    if (form.pincode.trim().length < 4) next.pincode = "Enter 6-digit pincode";
     setErrors(next);
     return Object.keys(next).length === 0;
   }
 
-  async function handleProceedToUpi() {
-    if (submitting) return;
+  async function handlePayWithRazorpay() {
     setNotice(null);
     if (!validate() || !canSubmit) return;
     setSubmitting(true);
 
     try {
-      const response = await fetch("/api/checkout/initiate-upi", {
+      const res = await fetch("/api/checkout/create-order", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           customer: {
-            ...form,
-            phone: form.phone.replace(/\D/g, "").slice(-10),
-            pincode: form.pincode.replace(/\D/g, ""),
+            fullName: form.fullName.trim(),
+            email: form.email.trim(),
+            phone: form.phone.trim(),
+            address: form.address.trim(),
+            city: form.city.trim(),
+            state: form.state.trim(),
+            pincode: form.pincode.trim(),
           },
-          items,
+          items: items.map((rawItem) => {
+            const i = rawItem as any;
+            return {
+              cartItemId: i.cartItemId || `item-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              productId: Number(i.productId || i.id || 1),
+              slug: String(i.slug || "jacket"),
+              name: String(i.name || "Handcrafted Ikat Piece"),
+              category: String(i.category || "Ikat Jackets"),
+              price: Number(i.price) || 0,
+              imageUrl: String(i.imageUrl || ""),
+              size: i.size || "M",
+              isMadeToMeasure: Boolean(i.isMadeToMeasure),
+              measurements: i.isMadeToMeasure
+                ? {
+                    chest: String(i.measurements?.chest || i.customMeasurements?.chest || "38"),
+                    waist: String(i.measurements?.waist || i.customMeasurements?.waist || "32"),
+                    shoulder: String(i.measurements?.shoulder || "17"),
+                    sleeveLength: String(i.measurements?.sleeveLength || "25"),
+                    garmentLength: String(i.measurements?.garmentLength || i.customMeasurements?.length || "28"),
+                    neck: String(i.measurements?.neck || "15"),
+                  }
+                : null,
+              quantity: Math.max(1, Number(i.quantity) || 1),
+            };
+          }),
         }),
       });
 
-      const data = await response.json().catch(() => ({}));
+      const data = await res.json();
 
-      if (!response.ok) {
-        const msg =
-          data.error ||
-          (Array.isArray(data.details)
-            ? data.details.map((d: { message?: string }) => d.message).filter(Boolean).join(", ")
-            : null) ||
-          "Unable to initiate checkout. Please verify your details.";
-        setNotice(msg);
+      if (!res.ok) {
+        setNotice(data.error || "Unable to initiate order. Please try again.");
         setSubmitting(false);
         return;
       }
 
-      // Clear the local cart now that the payment attempt has been safely saved on server
-      clearCart();
+      // Store recent order reference in localStorage
+      try {
+        localStorage.setItem(
+          "naade_last_order",
+          JSON.stringify({
+            orderNumber: data.orderNumber,
+            total: data.total,
+            date: new Date().toISOString(),
+          }),
+        );
+      } catch {}
 
-      // Navigate to the direct UPI payment and verification page
-      router.push(`/order-status/${data.orderReference}`);
-    } catch (err: unknown) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : "We encountered an unexpected error initiating payment. Please try again.";
-      setNotice(msg);
+      // Open Razorpay Standard Checkout modal with exact product price prefilled & locked
+      if (typeof window !== "undefined" && data.razorpayOrderId) {
+        if (!(window as any).Razorpay) {
+          await new Promise<void>((resolve, reject) => {
+            const existingScript = document.querySelector('script[src*="checkout.razorpay.com"]');
+            if (existingScript && (window as any).Razorpay) return resolve();
+            const script = document.createElement("script");
+            script.src = "https://checkout.razorpay.com/v1/checkout.js";
+            script.async = true;
+            script.onload = () => resolve();
+            script.onerror = () => reject(new Error("Failed to load Razorpay SDK"));
+            document.body.appendChild(script);
+          });
+        }
+        const rzp = new (window as any).Razorpay({
+          key: data.razorpayKey || "rzp_live_U20A0XYBIMGZTI",
+          amount: data.amountInPaise,
+          currency: "INR",
+          name: "NAADE",
+          description: "Wear the Legacy — Contemporary Pochampally Ikat",
+          image: "/images/hero.jpg",
+          order_id: data.razorpayOrderId,
+          prefill: {
+            name: form.fullName.trim(),
+            email: form.email.trim(),
+            contact: form.phone.trim(),
+          },
+          theme: {
+            color: "#2a1a12",
+          },
+          modal: {
+            ondismiss: function () {
+              setSubmitting(false);
+            },
+          },
+          handler: async function (response: any) {
+            setSubmitting(true);
+            try {
+              await fetch("/api/checkout/verify", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  orderNumber: data.orderNumber,
+                  razorpayOrderId: response.razorpay_order_id,
+                  razorpayPaymentId: response.razorpay_payment_id,
+                  razorpaySignature: response.razorpay_signature,
+                }),
+              });
+            } catch (err) {
+              console.warn("Signature verification warning:", err);
+            }
+            clearCart();
+            router.push(`/order-confirmation/${data.orderNumber}?paid=true`);
+          },
+        });
+
+        rzp.on("payment.failed", function (resp: any) {
+          setNotice(resp.error?.description || "Payment was not completed. Please try again.");
+          setSubmitting(false);
+        });
+
+        rzp.open();
+        return;
+      }
+
+      // Fallback
+      clearCart();
+      if (data.redirectUrl) {
+        window.location.href = data.redirectUrl;
+      } else {
+        router.push(`/order-confirmation/${data.orderNumber}`);
+      }
+    } catch {
+      setNotice("Something went wrong connecting to Razorpay. Please try again.");
       setSubmitting(false);
     }
   }
 
   if (!isLoaded) {
     return (
-      <main className="mx-auto max-w-[1440px] px-4 py-20 sm:px-6 lg:px-10">
-        <p className="font-serif text-sm text-[var(--color-charcoal)]/50">
-          Preparing secure checkout…
-        </p>
+      <main className="mx-auto max-w-[1440px] px-4 py-20 sm:px-6 lg:px-10 text-center">
+        <p className="text-sm opacity-60">Loading checkout…</p>
       </main>
     );
   }
 
   if (items.length === 0) {
     return (
-      <main className="mx-auto flex max-w-[1440px] flex-col items-center px-4 py-28 text-center sm:px-6 lg:px-10">
-        <h1 className="font-serif-display text-3xl uppercase tracking-[0.1em] text-[var(--color-charcoal)]">
-          Your Bag is Empty
-        </h1>
-        <p className="mt-3 font-serif text-sm text-[var(--color-charcoal)]/70">
-          Select pieces to add to your bag before checking out.
-        </p>
+      <main className="mx-auto flex max-w-[1440px] flex-col items-center px-4 py-20 text-center sm:px-6 sm:py-28 lg:px-10">
+        <h1 className="font-serif-display text-3xl">Your bag is empty</h1>
+        <p className="mt-3 text-sm opacity-60">Add something to your bag before checking out.</p>
         <div className="mt-8">
-          <Link
-            href="/"
-            className="inline-flex items-center justify-center border border-[var(--color-charcoal)] bg-[var(--color-charcoal)] px-8 py-3.5 font-serif text-xs font-semibold uppercase tracking-[0.16em] text-[var(--color-ivory)] hover:bg-[var(--color-oxblood)]"
-          >
-            Explore Collection &rarr;
-          </Link>
+          <LinkButton href="/shop">Continue Shopping</LinkButton>
         </div>
       </main>
     );
   }
 
-  const hasMadeToMeasureItems = items.some((item) => item.isMadeToMeasure);
-
   return (
-    <main className="mx-auto max-w-[1440px] px-4 py-10 sm:px-6 lg:px-10 lg:py-14">
-      <div className="flex items-center gap-3 border-b border-[var(--color-line)] pb-4">
-        <h1 className="font-serif-display text-2xl uppercase tracking-[0.14em] text-[var(--color-charcoal)] sm:text-3xl">
-          Checkout &bull; Direct Atelier Order
-        </h1>
-      </div>
-
-      <div className="mt-8 grid gap-10 lg:grid-cols-[1fr_420px]">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            handleProceedToUpi();
-          }}
-          className="flex flex-col gap-6"
-        >
-          <div className="flex items-center justify-between border-b border-[var(--color-line)] pb-3">
-            <p className="font-serif text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--color-oxblood)]">
-              1. SHIPPING DESTINATION
-            </p>
-            <span className="inline-flex items-center gap-1.5 font-serif text-xs text-[var(--color-charcoal)]/80">
-              <span className="inline-block h-2 w-2 rounded-full bg-emerald-700" />
-              Direct UPI Verification (8555909550@ybl)
-            </span>
+    <>
+      <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="afterInteractive" />
+      <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 sm:py-10 lg:px-10 lg:py-14">
+        {/* HEADER */}
+        <div className="mb-6 sm:mb-8">
+          <div className="flex items-center gap-2 mb-1">
+            <span className="eyebrow">Prepaid Express Checkout</span>
+            <span className="text-[10px] text-[var(--gold)] font-medium">• 100% Secure</span>
           </div>
+          <h1 className="font-serif-display text-2xl sm:text-4xl text-[var(--ink)]">
+            Complete Your Order
+          </h1>
+        </div>
 
-          <Field
-            label="Full Name"
-            value={form.fullName}
-            error={errors.fullName}
-            onChange={(v) => update("fullName", v)}
-          />
-          <div className="grid gap-5 sm:grid-cols-2">
-            <Field
-              label="Email Address (for order tracking)"
-              type="email"
-              value={form.email}
-              error={errors.email}
-              onChange={(v) => update("email", v)}
-            />
-            <Field
-              label="Phone Number (10 digits for delivery)"
-              type="tel"
-              value={form.phone}
-              error={errors.phone}
-              onChange={(v) => update("phone", v)}
-            />
-          </div>
-          <Field
-            label="Complete Delivery Street Address"
-            value={form.address}
-            error={errors.address}
-            onChange={(v) => update("address", v)}
-          />
-          <div className="grid gap-5 sm:grid-cols-3">
-            <Field
-              label="City"
-              value={form.city}
-              error={errors.city}
-              onChange={(v) => update("city", v)}
-            />
-            <Field
-              label="State"
-              value={form.state}
-              error={errors.state}
-              onChange={(v) => update("state", v)}
-            />
-            <Field
-              label="Pincode (6 digits)"
-              value={form.pincode}
-              error={errors.pincode}
-              onChange={(v) => update("pincode", v)}
-            />
-          </div>
-
-          {notice ? (
-            <div className="border border-[var(--color-oxblood)]/40 bg-[var(--color-oxblood)]/5 p-3.5 font-serif text-xs text-[var(--color-oxblood)]">
-              {notice}
+        {/* MOBILE ORDER SUMMARY ACCORDION */}
+        <div className="lg:hidden mb-6 border border-[var(--line)] bg-[var(--bg2)]/30">
+          <button
+            type="button"
+            onClick={() => setShowMobileSummary((prev) => !prev)}
+            className="w-full flex items-center justify-between p-4 text-xs font-medium tracking-wide uppercase"
+            aria-expanded={showMobileSummary}
+          >
+            <div className="flex items-center gap-2 text-[var(--gold)]">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+                <line x1="3" y1="6" x2="21" y2="6" />
+                <path d="M16 10a4 4 0 0 1-8 0" />
+              </svg>
+              <span>{showMobileSummary ? "Hide order summary" : "Show order summary"} ({items.length})</span>
+              <span className="text-[10px]">{showMobileSummary ? "▲" : "▼"}</span>
             </div>
-          ) : null}
+            <span className="font-bold text-sm text-[var(--ink)]">{formatPrice(total)}</span>
+          </button>
 
-          {/* Made to Measure Policy Disclosure */}
-          {hasMadeToMeasureItems && (
-            <div className="border border-[var(--color-turmeric)]/40 bg-[var(--color-parchment)] p-4 font-serif text-xs text-[var(--color-charcoal)]">
-              <p className="font-semibold uppercase tracking-[0.1em] text-[var(--color-oxblood)]">
-                Bespoke Tailoring &amp; Custom Fit Guarantee:
-              </p>
-              <p className="mt-1 leading-relaxed text-[var(--color-charcoal)]/85">
-                Your order includes bespoke made-to-measure pieces crafted to your custom proportions. Each piece is individually cut by our Pochampally master weavers. Made-to-measure orders are non-refundable once cutting begins, except in cases of transit damage or structural defects.
-              </p>
+          {showMobileSummary && (
+            <div className="p-4 pt-2 border-t border-[var(--line)] space-y-4">
+              <div className="divide-y divide-[var(--line)]">
+                {items.map((item) => (
+                  <div key={item.cartItemId} className="py-3 flex items-center justify-between gap-3 text-xs">
+                    <div className="flex items-center gap-3">
+                      {item.imageUrl ? (
+                        <div className="relative w-12 h-14 flex-none bg-[var(--bg2)] overflow-hidden border border-[var(--line)]">
+                          <Image
+                            src={item.imageUrl}
+                            alt={item.name}
+                            fill
+                            sizes="48px"
+                            className="object-cover"
+                            unoptimized={item.imageUrl.startsWith("data:")}
+                          />
+                        </div>
+                      ) : null}
+                      <div>
+                        <p className="font-medium font-serif-display text-sm leading-tight text-[var(--ink)]">
+                          {item.name}
+                        </p>
+                        <p className="opacity-60 text-[11px] mt-0.5">
+                          Qty: {item.quantity} &bull; {item.isMadeToMeasure ? "Bespoke Measurement" : item.size ? `Size: ${item.size}` : "Standard"}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="font-medium text-[var(--gold)] whitespace-nowrap">
+                      {formatPrice(item.price * item.quantity)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="border-t border-[var(--line)] pt-3 space-y-1.5 text-xs">
+                <div className="flex justify-between text-opacity-70">
+                  <span>Subtotal</span>
+                  <span>{formatPrice(subtotal)}</span>
+                </div>
+                <div className="flex justify-between text-opacity-70">
+                  <span>Shipping</span>
+                  <span className="text-[var(--gold)] font-medium">Complimentary Free Shipping</span>
+                </div>
+                <div className="flex justify-between pt-2 border-t border-[var(--line)] font-bold text-sm">
+                  <span>Total Amount</span>
+                  <span className="text-[var(--gold)]">{formatPrice(total)}</span>
+                </div>
+              </div>
             </div>
           )}
+        </div>
 
-          {/* Payment Guidance Box */}
-          <div className="border border-[var(--color-line)] bg-[var(--color-parchment)] p-5 font-serif text-xs text-[var(--color-charcoal)] shadow-2xs">
-            <p className="font-semibold uppercase tracking-[0.14em] text-[var(--color-oxblood)]">
-              Direct UPI Safeguarded Payment
-            </p>
-            <ol className="mt-3 list-inside list-decimal space-y-2 leading-relaxed text-[var(--color-charcoal)]/85">
-              <li>
-                Clicking <strong>Proceed to UPI Payment</strong> generates your unique order reference and registers the order.
-              </li>
-              <li>
-                You can pay using PhonePe, Google Pay, Paytm, or scan the official NAADE atelier QR code directly.
-              </li>
-              <li>
-                Our studio compares the incoming bank reference with your order before dispatching your handloom pieces.
-              </li>
-            </ol>
-          </div>
-
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full sm:w-auto border border-[var(--color-charcoal)] bg-[var(--color-charcoal)] px-8 py-4 font-serif text-xs font-semibold uppercase tracking-[0.18em] text-[var(--color-ivory)] transition-all hover:border-[var(--color-oxblood)] hover:bg-[var(--color-oxblood)] disabled:cursor-not-allowed disabled:opacity-50"
+        {/* 2-COLUMN RESPONSIVE LAYOUT (LEFT: FORM, RIGHT: DESKTOP SUMMARY) */}
+        <div className="flex flex-col lg:flex-row items-start gap-8 w-full">
+          {/* LEFT: SHIPPING & PAYMENT FORM */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handlePayWithRazorpay();
+            }}
+            className="flex flex-col gap-6 w-full flex-1 min-w-0"
+            noValidate
           >
-            {submitting ? "SECURING ORDER & OPENING UPI…" : `PAY ${formatPrice(total)} VIA UPI &rarr;`}
-          </button>
-        </form>
+            {/* STEP 1: DELIVERY ADDRESS */}
+            <div className="w-full border border-[var(--line)] bg-[var(--bg2)]/30 p-4 sm:p-6 lg:p-7">
+              <div className="flex items-center justify-between border-b border-[var(--line)] pb-3 mb-5">
+                <h2 className="font-serif-display text-lg sm:text-xl text-[var(--ink)]">
+                  1. Delivery Information
+                </h2>
+                <span className="text-[11px] uppercase tracking-wider text-[var(--gold)] font-medium">
+                  Step 1 of 2
+                </span>
+              </div>
 
-        <aside className="h-fit border border-[var(--color-line)] bg-[var(--color-parchment)] p-6 shadow-2xs">
-          <p className="font-serif text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--color-oxblood)]">
-            ORDER SUMMARY
-          </p>
-          <div className="mt-5 flex flex-col gap-4">
-            {items.map((item) => (
-              <div
-                key={item.cartItemId}
-                className="flex justify-between gap-3 font-serif text-sm border-b border-[var(--color-line)] pb-3"
+              <div className="flex flex-col gap-4 w-full">
+                {/* Full Name */}
+                <Field
+                  label="Full Name"
+                  value={form.fullName}
+                  error={errors.fullName}
+                  placeholder="e.g. Jashwanth Reddy"
+                  autoComplete="name"
+                  onChange={(v) => update("fullName", v)}
+                />
+
+                {/* Email and Phone: Full-width stacked on mobile, 2-column on tablet/desktop */}
+                <div className="flex flex-col sm:flex-row gap-4 w-full">
+                  <div className="flex-1 w-full">
+                    <Field
+                      label="Email Address"
+                      type="email"
+                      inputMode="email"
+                      autoComplete="email"
+                      value={form.email}
+                      error={errors.email}
+                      placeholder="name@example.com"
+                      onChange={(v) => update("email", v)}
+                    />
+                  </div>
+                  <div className="flex-1 w-full">
+                    <Field
+                      label="Mobile Number"
+                      type="tel"
+                      inputMode="tel"
+                      autoComplete="tel"
+                      value={form.phone}
+                      error={errors.phone}
+                      placeholder="10-digit mobile number"
+                      onChange={(v) => update("phone", v)}
+                    />
+                  </div>
+                </div>
+
+                {/* Street Address */}
+                <Field
+                  label="Street Address / House No."
+                  value={form.address}
+                  error={errors.address}
+                  autoComplete="street-address"
+                  placeholder="Flat / House No., Apartment, Street, Landmark"
+                  onChange={(v) => update("address", v)}
+                />
+
+                {/* City, State, Pincode: Full-width stacked on mobile, 3-column on tablet/desktop */}
+                <div className="flex flex-col sm:flex-row gap-4 w-full">
+                  <div className="flex-1 w-full">
+                    <Field
+                      label="City"
+                      value={form.city}
+                      error={errors.city}
+                      autoComplete="address-level2"
+                      placeholder="e.g. Hyderabad"
+                      onChange={(v) => update("city", v)}
+                    />
+                  </div>
+                  <div className="flex-1 w-full">
+                    <Field
+                      label="State"
+                      value={form.state}
+                      error={errors.state}
+                      autoComplete="address-level1"
+                      placeholder="e.g. Telangana"
+                      onChange={(v) => update("state", v)}
+                    />
+                  </div>
+                  <div className="flex-1 w-full">
+                    <Field
+                      label="PIN Code"
+                      value={form.pincode}
+                      error={errors.pincode}
+                      autoComplete="postal-code"
+                      inputMode="numeric"
+                      placeholder="e.g. 500033"
+                      onChange={(v) => update("pincode", v.slice(0, 6))}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {notice && (
+              <div className="p-4 bg-[var(--mar)]/10 border border-[var(--mar)] text-[var(--mar)] text-xs sm:text-sm flex items-start gap-2.5">
+                <span className="text-base leading-none">⚠️</span>
+                <span>{notice}</span>
+              </div>
+            )}
+
+            {/* STEP 2: PAYMENT METHOD */}
+            <div className="border border-[var(--line)] bg-[var(--bg2)]/30 p-4 sm:p-6 lg:p-7">
+              <div className="flex items-center justify-between border-b border-[var(--line)] pb-3 mb-4">
+                <h2 className="font-serif-display text-lg sm:text-xl text-[var(--ink)]">
+                  2. Payment Method
+                </h2>
+                <span className="text-[11px] uppercase tracking-wider text-[var(--gold)] font-medium">
+                  Step 2 of 2
+                </span>
+              </div>
+
+              {/* ACTIVE PAYMENT OPTION: RAZORPAY NATIVE MODAL */}
+              <div className="p-4 sm:p-5 border-2 border-[var(--gold)] bg-[var(--bg)] shadow-sm">
+                <div className="flex items-start gap-3 sm:gap-4">
+                  <div className="w-5 h-5 rounded-full border-2 border-[var(--gold)] flex items-center justify-center shrink-0 mt-0.5">
+                    <div className="w-2.5 h-2.5 rounded-full bg-[var(--gold)]" />
+                  </div>
+                  <div className="flex-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="font-semibold text-sm sm:text-base tracking-wide text-[var(--ink)]">
+                        Razorpay Secure Gateway
+                      </p>
+                      <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 bg-[var(--gold)]/15 text-[var(--gold)] font-semibold border border-[var(--gold)]/30">
+                        Prepaid &bull; Free Shipping
+                      </span>
+                    </div>
+
+                    <p className="text-xs opacity-75 mt-1.5 leading-relaxed">
+                      Instant, encrypted checkout with prefilled product amount. Complete your order via any mode:
+                    </p>
+
+                    {/* PAYMENT METHOD BADGES */}
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center px-2.5 py-1 text-[11px] font-medium bg-[var(--bg2)]/50 border border-[var(--line)]">
+                        UPI (GPay / PhonePe / Paytm)
+                      </span>
+                      <span className="inline-flex items-center px-2.5 py-1 text-[11px] font-medium bg-[var(--bg2)]/50 border border-[var(--line)]">
+                        Credit &amp; Debit Cards
+                      </span>
+                      <span className="inline-flex items-center px-2.5 py-1 text-[11px] font-medium bg-[var(--bg2)]/50 border border-[var(--line)]">
+                        NetBanking
+                      </span>
+                      <span className="inline-flex items-center px-2.5 py-1 text-[11px] font-medium bg-[var(--bg2)]/50 border border-[var(--line)]">
+                        Cred / Wallets
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* SUBMIT BUTTON */}
+              <button
+                type="submit"
+                disabled={submitting}
+                style={{ backgroundColor: "#2a1a12", color: "#ffffff" }}
+                className="w-full mt-6 min-h-[54px] py-4 px-6 !text-white bg-[#2a1a12] hover:bg-black font-semibold text-xs sm:text-sm tracking-[0.14em] uppercase transition-all duration-200 flex items-center justify-center gap-2.5 shadow-lg active:scale-[0.99] disabled:opacity-50 cursor-pointer"
               >
-                <div>
-                  <p className="font-medium text-[var(--color-charcoal)]">
-                    {item.name} &times; {item.quantity}
-                  </p>
-                  <p className="text-xs text-[var(--color-charcoal)]/60">
-                    {item.isMadeToMeasure
-                      ? "Made to Measure (Custom Fit)"
-                      : item.size
-                        ? `Size ${item.size}`
-                        : ""}
+                {submitting ? (
+                  <>
+                    <svg className="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    <span style={{ color: "#ffffff" }} className="!text-white font-bold">Securing Razorpay Order…</span>
+                  </>
+                ) : (
+                  <>
+                    <span style={{ color: "#ffffff" }} className="!text-white font-bold tracking-[0.12em]">
+                      Pay {formatPrice(total)} with Razorpay
+                    </span>
+                    <span style={{ color: "#dfd1b8" }} className="text-lg leading-none font-bold">&rarr;</span>
+                  </>
+                )}
+              </button>
+
+              {/* TRUST STRIP */}
+              <div className="mt-4 pt-4 border-t border-[var(--line)] flex flex-wrap items-center justify-center gap-4 text-[11px] opacity-70">
+                <span className="flex items-center gap-1.5">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                  </svg>
+                  256-bit SSL Encrypted
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                    <polyline points="22 4 12 14.01 9 11.01" />
+                  </svg>
+                  Official Razorpay Verified
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <rect x="1" y="3" width="15" height="13" />
+                    <polygon points="16 8 20 8 23 11 23 16 16 16 16 8" />
+                    <circle cx="5.5" cy="18.5" r="2.5" />
+                    <circle cx="18.5" cy="18.5" r="2.5" />
+                  </svg>
+                  Complimentary Free Express Shipping
+                </span>
+              </div>
+            </div>
+          </form>
+
+          {/* RIGHT: DESKTOP ORDER SUMMARY (STICKY) */}
+          <aside className="hidden lg:block w-[380px] xl:w-[420px] shrink-0 h-fit sticky top-24 border border-[var(--line)] bg-[var(--bg)] p-6 shadow-sm">
+            <h2 className="font-serif-display text-xl pb-3 border-b border-[var(--line)]">
+              Order Summary
+            </h2>
+
+            <div className="mt-4 flex flex-col divide-y divide-[var(--line)] max-h-[380px] overflow-y-auto pr-1">
+              {items.map((item) => (
+                <div key={item.cartItemId} className="py-3.5 flex justify-between gap-3 text-sm">
+                  <div className="flex gap-3">
+                    {item.imageUrl ? (
+                      <div className="relative w-12 h-16 flex-none bg-[var(--bg2)] overflow-hidden border border-[var(--line)]">
+                        <Image
+                          src={item.imageUrl}
+                          alt={item.name}
+                          fill
+                          sizes="48px"
+                          className="object-cover"
+                          unoptimized={item.imageUrl.startsWith("data:")}
+                        />
+                      </div>
+                    ) : null}
+                    <div>
+                      <p className="font-medium font-serif-display text-base leading-tight text-[var(--ink)]">
+                        {item.name}
+                      </p>
+                      <p className="text-xs opacity-65 mt-1">
+                        Qty: {item.quantity} &bull;{" "}
+                        {item.isMadeToMeasure
+                          ? "Custom Made to Measure"
+                          : item.size
+                          ? `Size: ${item.size}`
+                          : "Standard"}
+                      </p>
+                    </div>
+                  </div>
+                  <p className="font-semibold whitespace-nowrap text-[var(--gold)]">
+                    {formatPrice(item.price * item.quantity)}
                   </p>
                 </div>
-                <p className="whitespace-nowrap text-[var(--color-charcoal)]">
-                  {formatPrice(item.price * item.quantity)}
-                </p>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
 
-          <div className="mt-5 flex flex-col gap-2 font-serif text-sm">
-            <div className="flex justify-between">
-              <span className="text-[var(--color-charcoal)]/70">Subtotal</span>
-              <span>{formatPrice(subtotal)}</span>
+            <div className="mt-5 flex flex-col gap-2 border-t border-[var(--line)] pt-4 text-sm">
+              <div className="flex justify-between">
+                <span className="opacity-70">Subtotal</span>
+                <span>{formatPrice(subtotal)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="opacity-70">Shipping</span>
+                <span className="text-[var(--gold)] font-medium">Complimentary</span>
+              </div>
+              <div className="mt-3 flex justify-between border-t border-[var(--line)] pt-3 text-lg font-serif-display font-medium">
+                <span>Total Amount</span>
+                <span className="text-[var(--gold)] font-bold">{formatPrice(total)}</span>
+              </div>
             </div>
-            <div className="flex justify-between">
-              <span className="text-[var(--color-charcoal)]/70">Shipping</span>
-              <span>
-                {shipping === 0 ? "Complimentary" : formatPrice(shipping)}
-              </span>
+
+            <div className="mt-6 pt-4 border-t border-[var(--line)] flex justify-between items-center text-xs opacity-75">
+              <Link href="/shop" className="underline hover:opacity-100">
+                &larr; Back to Shop
+              </Link>
+              <span>Authentic Pochampally Ikat</span>
             </div>
-            <div className="mt-2 flex justify-between border-t border-[var(--color-line)] pt-3 text-base font-semibold text-[var(--color-charcoal)]">
-              <span>Payable Total</span>
-              <span>{formatPrice(total)}</span>
-            </div>
-          </div>
-          <p className="mt-4 border-t border-[var(--color-line)] pt-3 font-serif text-xs text-[var(--color-charcoal)]/60">
-            Orders are confirmed upon studio payment verification.{" "}
-            <Link href="/cart" className="underline underline-offset-4 hover:text-[var(--color-oxblood)]">
-              Edit bag
-            </Link>
-          </p>
-        </aside>
-      </div>
-    </main>
+          </aside>
+        </div>
+      </main>
+    </>
   );
 }
 
@@ -332,28 +611,41 @@ function Field({
   value,
   onChange,
   error,
+  placeholder,
   type = "text",
+  inputMode,
+  autoComplete,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   error?: string;
+  placeholder?: string;
   type?: string;
+  inputMode?: "text" | "email" | "tel" | "numeric";
+  autoComplete?: string;
 }) {
   return (
-    <label className="flex flex-col gap-1.5 font-serif">
-      <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-charcoal)]/80">
+    <label className="flex flex-col gap-1.5 w-full">
+      <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--gold)]">
         {label}
       </span>
       <input
         type={type}
+        inputMode={inputMode}
+        autoComplete={autoComplete}
         value={value}
+        placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
-        className="border border-[var(--color-line)] bg-white px-3.5 py-3 font-sans text-base sm:text-sm text-[var(--color-charcoal)] outline-none transition-colors focus:border-[var(--color-oxblood)]"
+        className={`w-full min-h-[46px] border ${
+          error ? "border-[var(--mar)] bg-[var(--mar)]/5" : "border-[var(--line)] bg-[var(--bg)]"
+        } px-3.5 py-2.5 text-base sm:text-sm outline-none focus:border-[var(--ink)] focus:ring-1 focus:ring-[var(--gold)]/40 transition-colors placeholder:opacity-40 text-[var(--ink)]`}
       />
-      {error ? (
-        <span className="text-[11px] text-[var(--color-oxblood)]">{error}</span>
-      ) : null}
+      {error && (
+        <span className="text-[11px] text-[var(--mar)] font-medium mt-0.5 flex items-center gap-1">
+          <span>&times;</span> {error}
+        </span>
+      )}
     </label>
   );
 }

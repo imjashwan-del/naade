@@ -1,21 +1,48 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 
-type NavLink = { href: string; label: string };
+export type NavLink = { href: string; label: string; icon?: string };
+
+interface MobileMenuProps {
+  open: boolean;
+  onClose: () => void;
+  links?: NavLink[];
+  onOpenSearch?: () => void;
+  wishlistCount?: number;
+  cartCount?: number;
+  onOpenWishlist?: () => void;
+  onOpenCart?: () => void;
+}
+
+const DEFAULT_LINKS: NavLink[] = [
+  { href: "/", label: "Home", icon: "🏛️" },
+  { href: "/shop", label: "The Collection (All Pieces)", icon: "✨" },
+  { href: "/shop?category=jacket", label: "Pochampally Ikat Jackets", icon: "🧥" },
+  { href: "/shop?category=shirt", label: "Handcrafted Ikat Shirts", icon: "👔" },
+  { href: "/shop?filter=new", label: "New Arrivals", icon: "🌟" },
+  { href: "/made-to-measure", label: "Custom Order (Made to Measure)", icon: "✂️" },
+  { href: "/story", label: "Our Story & Heritage", icon: "📜" },
+  { href: "/track-order", label: "Track Order (Shiprocket)", icon: "📦" },
+  { href: "/contact", label: "Contact Us & Concierge", icon: "💬" },
+];
 
 export function MobileMenu({
   open,
   onClose,
-  links,
+  links = DEFAULT_LINKS,
   onOpenSearch,
-}: {
-  open: boolean;
-  onClose: () => void;
-  links: NavLink[];
-  onOpenSearch?: () => void;
-}) {
+  wishlistCount = 0,
+  cartCount = 0,
+  onOpenWishlist,
+  onOpenCart,
+}: MobileMenuProps) {
+  const router = useRouter();
+  const [query, setQuery] = useState("");
+
+  // Lock body scroll when options menu is open
   useEffect(() => {
     if (open) {
       document.body.style.overflow = "hidden";
@@ -27,138 +54,227 @@ export function MobileMenu({
     };
   }, [open]);
 
+  // Close on Escape key
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && open) {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [open, onClose]);
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (query.trim()) {
+      router.push(`/shop?q=${encodeURIComponent(query.trim())}`);
+      onClose();
+      setQuery("");
+    }
+  };
+
   return (
     <div
-      className={`fixed inset-0 z-50 lg:hidden ${open ? "pointer-events-auto" : "pointer-events-none"}`}
+      className={`fixed inset-0 z-[100] transition-opacity duration-300 ${
+        open ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
+      }`}
       aria-hidden={!open}
     >
-      <button
-        aria-label="Close menu"
+      {/* Dimmed backdrop overlay */}
+      <div
+        className="absolute inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
         onClick={onClose}
-        className={`absolute inset-0 bg-black/50 backdrop-blur-sm transition-opacity duration-300 ${
-          open ? "opacity-100" : "opacity-0"
-        }`}
+        aria-label="Close options menu backdrop"
       />
+
+      {/* Slide-out Menu Panel */}
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Mobile Navigation Menu"
-        className={`absolute right-0 top-0 flex h-full w-[85%] max-w-sm flex-col bg-[var(--color-ivory)] shadow-2xl transition-transform duration-300 ease-out border-l border-[var(--color-line)] ${
-          open ? "translate-x-0" : "translate-x-full"
+        aria-label="Options Menu"
+        className={`absolute top-0 left-0 flex h-full w-[88%] max-w-sm flex-col bg-[#faf6ee] text-[#1c1815] shadow-2xl transition-transform duration-300 ease-out sm:max-w-md ${
+          open ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        {/* Drawer Header */}
-        <div className="flex items-center justify-between border-b border-[var(--color-line)] px-5 py-4">
-          <div className="flex items-center gap-2.5">
-            <span className="font-serif-display text-xl font-normal tracking-[0.12em] text-[var(--color-charcoal)]">
-              NAADE
-            </span>
-            <span className="h-3 w-px bg-[var(--color-line)]" />
-            <span className="text-[10px] font-serif font-semibold uppercase tracking-[0.2em] text-[var(--color-oxblood)]">
-              పోచంపల్లి
-            </span>
+        {/* Header with Title and Close Button */}
+        <div className="flex items-center justify-between border-b border-[#1c1815]/10 px-5 py-4 bg-[#f4ece0]">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="font-serif-display text-xl font-bold tracking-[0.14em]">
+                NAADE
+              </span>
+              <span className="inline-block rounded bg-[#800020]/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-[#800020]">
+                Options
+              </span>
+            </div>
+            <p className="font-serif text-[10px] tracking-[0.14em] text-[#1c1815]/60 uppercase">
+              Pochampally Ikat &bull; Handloom
+            </p>
           </div>
+
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close menu"
-            className="flex h-10 w-10 items-center justify-center rounded-xs border border-[var(--color-line)] text-xl text-[var(--color-charcoal)] transition-colors hover:border-[var(--color-oxblood)] hover:text-[var(--color-oxblood)]"
+            aria-label="Close options menu"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#1c1815]/15 text-lg font-light text-[#1c1815] transition-colors hover:bg-black/5 active:scale-95"
           >
             &times;
           </button>
         </div>
 
-        {/* Mobile Search Button */}
-        <div className="border-b border-[var(--color-line)] px-5 py-3.5 bg-[var(--color-cotton)]/40">
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onOpenSearch?.();
-            }}
-            className="flex h-11 w-full items-center gap-3 border border-[var(--color-line)] bg-[var(--color-ivory)] px-3.5 text-xs font-serif uppercase tracking-wider text-[var(--color-charcoal)]/75 hover:border-[var(--color-oxblood)] transition-colors"
-          >
+        {/* Quick Search Form inside Menu */}
+        <div className="border-b border-[#1c1815]/10 p-4 bg-[#f8f2e6]">
+          <form onSubmit={handleSearchSubmit} className="relative flex items-center">
             <svg
-              className="h-4 w-4 text-[var(--color-oxblood)]"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"
-              />
-            </svg>
-            <span>Search handloom collection…</span>
-          </button>
-        </div>
-
-        {/* Nav Links with 48px+ touch targets */}
-        <nav className="flex flex-col overflow-y-auto px-5 py-3">
-          {links.map((link) => (
-            <Link
-              key={link.label}
-              href={link.href}
-              onClick={onClose}
-              className="flex items-center justify-between border-b border-[var(--color-line)]/60 py-4 font-serif text-xs font-semibold uppercase tracking-[0.16em] text-[var(--color-charcoal)] transition-colors hover:text-[var(--color-oxblood)] active:text-[var(--color-oxblood)]"
-            >
-              <span>{link.label}</span>
-              <span className="text-[var(--color-line-dark)] text-sm">&rarr;</span>
-            </Link>
-          ))}
-          <Link
-            href="/cart"
-            onClick={onClose}
-            className="flex items-center justify-between border-b border-[var(--color-line)]/60 py-4 font-serif text-xs font-semibold uppercase tracking-[0.16em] text-[var(--color-charcoal)] hover:text-[var(--color-oxblood)]"
-          >
-            <span>Shopping Bag</span>
-            <span className="text-[var(--color-line-dark)] text-sm">&rarr;</span>
-          </Link>
-          <Link
-            href="/admin/login"
-            onClick={onClose}
-            className="flex items-center gap-2.5 border-b border-[var(--color-line)]/60 py-4 font-serif text-xs font-medium uppercase tracking-[0.16em] text-[var(--color-charcoal)]/70 hover:text-[var(--color-oxblood)]"
-          >
-            <svg
-              className="h-4 w-4"
+              className="absolute left-3 h-4 w-4 text-[#1c1815]/40"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
               strokeWidth="1.8"
             >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"
-              />
+              <circle cx="11" cy="11" r="7" />
+              <line x1="16.5" y1="16.5" x2="22" y2="22" strokeLinecap="round" />
             </svg>
-            <span>Atelier Account &bull; Login</span>
-          </Link>
+            <input
+              type="search"
+              placeholder="Search Ikat Jackets, Shirts..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className="w-full rounded-md border border-[#1c1815]/20 bg-white py-2 pl-9 pr-14 text-xs text-[#1c1815] placeholder-[#1c1815]/40 focus:border-[#800020] focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="absolute right-1 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#800020] hover:underline"
+            >
+              Go
+            </button>
+          </form>
+        </div>
+
+        {/* Quick Drawer Shortcuts: Bag & Wishlist */}
+        <div className="grid grid-cols-2 gap-2 border-b border-[#1c1815]/10 p-3 bg-white/40">
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              if (onOpenWishlist) onOpenWishlist();
+            }}
+            className="flex items-center justify-center gap-2 rounded border border-[#1c1815]/10 bg-white/80 py-2 text-xs font-medium text-[#1c1815] hover:bg-white"
+          >
+            <span>♥ Wishlist</span>
+            {wishlistCount > 0 && (
+              <span className="rounded-full bg-[#800020] px-1.5 py-0.2 text-[10px] font-bold text-white">
+                {wishlistCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              if (onOpenCart) onOpenCart();
+            }}
+            className="flex items-center justify-center gap-2 rounded border border-[#1c1815]/10 bg-white/80 py-2 text-xs font-medium text-[#1c1815] hover:bg-white"
+          >
+            <span>🛍️ Bag</span>
+            {cartCount > 0 && (
+              <span className="rounded-full bg-[#800020] px-1.5 py-0.2 text-[10px] font-bold text-white">
+                {cartCount}
+              </span>
+            )}
+          </button>
+        </div>
+
+        {/* Scrollable Navigation Options */}
+        <nav className="flex-1 overflow-y-auto px-4 py-3 divide-y divide-[#1c1815]/5">
+          <div className="py-2">
+            <span className="px-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[#800020]">
+              Collections & Shop
+            </span>
+            <div className="mt-1 flex flex-col">
+              {links.map((link) => (
+                <Link
+                  key={link.href + link.label}
+                  href={link.href}
+                  onClick={onClose}
+                  className="group flex items-center justify-between rounded px-2.5 py-2.5 text-xs font-medium uppercase tracking-[0.08em] text-[#1c1815]/85 transition-colors hover:bg-black/5 hover:text-[#800020]"
+                >
+                  <span className="flex items-center gap-2.5">
+                    {link.icon && <span className="text-sm">{link.icon}</span>}
+                    <span>{link.label}</span>
+                  </span>
+                  <span className="text-xs text-[#1c1815]/30 group-hover:text-[#800020] transition-colors">
+                    &rsaquo;
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          {/* Customer Care & Policies */}
+          <div className="py-3">
+            <span className="px-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[#1c1815]/50">
+              Customer Services
+            </span>
+            <div className="mt-1 flex flex-col">
+              <Link
+                href="/size-guide"
+                onClick={onClose}
+                className="flex items-center justify-between px-2.5 py-2 text-xs text-[#1c1815]/75 hover:text-[#800020]"
+              >
+                <span>📏 Size Guide</span>
+                <span className="text-xs text-[#1c1815]/30">&rsaquo;</span>
+              </Link>
+              <Link
+                href="/shipping"
+                onClick={onClose}
+                className="flex items-center justify-between px-2.5 py-2 text-xs text-[#1c1815]/75 hover:text-[#800020]"
+              >
+                <span>🚚 Shipping & Logistics</span>
+                <span className="text-xs text-[#1c1815]/30">&rsaquo;</span>
+              </Link>
+              <Link
+                href="/returns"
+                onClick={onClose}
+                className="flex items-center justify-between px-2.5 py-2 text-xs text-[#1c1815]/75 hover:text-[#800020]"
+              >
+                <span>🔄 Returns & Exchanges</span>
+                <span className="text-xs text-[#1c1815]/30">&rsaquo;</span>
+              </Link>
+            </div>
+          </div>
         </nav>
 
-        {/* Heritage Footer Info */}
-        <div className="mt-auto border-t border-[var(--color-line)] bg-[var(--color-parchment)] px-5 py-4 text-xs">
-          <div className="flex items-center gap-2">
-            <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-oxblood)]" />
-            <p className="font-serif text-[11px] font-semibold uppercase tracking-wider text-[var(--color-charcoal)]">
-              Studio Pochampally
-            </p>
+        {/* Footer: Instagram & Atelier Login */}
+        <div className="border-t border-[#1c1815]/10 p-4 bg-[#f4ece0] text-xs">
+          <div className="flex items-center justify-between">
+            <a
+              href="https://www.instagram.com/naade_handloom"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 font-medium text-[#800020] hover:underline"
+            >
+              <span>📷</span>
+              <span>@naade_handloom</span>
+            </a>
+
+            <Link
+              href="/admin/login"
+              onClick={onClose}
+              className="font-medium text-[#1c1815]/60 hover:text-[#1c1815] underline"
+            >
+              Atelier Login
+            </Link>
           </div>
-          <p className="mt-1 font-serif text-[11px] text-[var(--color-charcoal)]/75">
-            Telangana, India &bull; Pit-Loom Archive
+          <p className="mt-2 text-[10px] text-[#1c1815]/50">
+            Handwoven in Telangana, India &bull; Pan-India Express Delivery
           </p>
-          <a
-            href="https://wa.me/918555909550"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-3 flex h-10 w-full items-center justify-center gap-2 border border-[var(--color-oxblood)]/30 bg-[var(--color-ivory)] font-serif text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--color-oxblood)] transition-colors hover:bg-[var(--color-oxblood)] hover:text-[#f5efe6]"
-          >
-            <span>WhatsApp Atelier &bull; +91 8555909550</span>
-          </a>
         </div>
       </div>
     </div>
   );
 }
+
+export default MobileMenu;

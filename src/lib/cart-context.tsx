@@ -18,6 +18,9 @@ type CartContextValue = {
   itemCount: number;
   subtotal: number;
   isLoaded: boolean;
+  isDrawerOpen: boolean;
+  openDrawer: () => void;
+  closeDrawer: () => void;
   addItem: (item: Omit<CartItem, "cartItemId">) => void;
   removeItem: (cartItemId: string) => void;
   updateQuantity: (cartItemId: string, quantity: number) => void;
@@ -42,9 +45,9 @@ function readStoredCart(): CartItem[] {
 export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setItems(readStoredCart());
     setIsLoaded(true);
   }, []);
@@ -53,6 +56,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
     if (!isLoaded) return;
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
   }, [items, isLoaded]);
+
+  const openDrawer = useCallback(() => setIsDrawerOpen(true), []);
+  const closeDrawer = useCallback(() => setIsDrawerOpen(false), []);
 
   const addItem = useCallback((newItem: Omit<CartItem, "cartItemId">) => {
     setItems((prev) => {
@@ -74,6 +80,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
           : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
       return [...prev, { ...newItem, cartItemId }];
     });
+    setIsDrawerOpen(true);
   }, []);
 
   const removeItem = useCallback((cartItemId: string) => {
@@ -90,7 +97,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
-  const clearCart = useCallback(() => setItems([]), []);
+  const clearCart = useCallback(() => {
+    setItems([]);
+  }, []);
 
   const itemCount = useMemo(
     () => items.reduce((sum, item) => sum + item.quantity, 0),
@@ -101,25 +110,31 @@ export function CartProvider({ children }: { children: ReactNode }) {
     [items]
   );
 
-  const value = useMemo(
-    () => ({
-      items,
-      itemCount,
-      subtotal,
-      isLoaded,
-      addItem,
-      removeItem,
-      updateQuantity,
-      clearCart,
-    }),
-    [items, itemCount, subtotal, isLoaded, addItem, removeItem, updateQuantity, clearCart]
+  return (
+    <CartContext.Provider
+      value={{
+        items,
+        itemCount,
+        subtotal,
+        isLoaded,
+        isDrawerOpen,
+        openDrawer,
+        closeDrawer,
+        addItem,
+        removeItem,
+        updateQuantity,
+        clearCart,
+      }}
+    >
+      {children}
+    </CartContext.Provider>
   );
-
-  return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }
 
-export function useCart(): CartContextValue {
-  const ctx = useContext(CartContext);
-  if (!ctx) throw new Error("useCart must be used within a CartProvider");
-  return ctx;
+export function useCart() {
+  const context = useContext(CartContext);
+  if (!context) {
+    throw new Error("useCart must be used within CartProvider");
+  }
+  return context;
 }
