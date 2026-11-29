@@ -23,8 +23,24 @@ async function hasValidSession(req: NextRequest) {
 }
 
 export async function middleware(req: NextRequest) {
-  const { pathname } = req.nextUrl;
+  const { pathname, search } = req.nextUrl;
+  const host =
+    req.headers.get("x-forwarded-host") ||
+    req.headers.get("host") ||
+    req.nextUrl.host;
 
+  // 1. Automatic 308 Permanent Redirect from *.vercel.app or www to https://naade.shop
+  if (
+    process.env.NODE_ENV === "production" &&
+    host &&
+    !host.includes("localhost") &&
+    (host.endsWith(".vercel.app") || host === "www.naade.shop")
+  ) {
+    const redirectUrl = new URL(`https://naade.shop${pathname}${search}`);
+    return NextResponse.redirect(redirectUrl, { status: 308 });
+  }
+
+  // 2. Admin Authentication Guards
   const isAdminPage =
     pathname.startsWith("/admin") && pathname !== "/admin/login";
   const isAdminApi =
@@ -46,5 +62,13 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/api/admin/:path*"],
+  matcher: [
+    /*
+     * Match all request paths except for:
+     * - _next/static (static files)
+     * - _next/image (image optimization files)
+     * - favicon.ico, icon.svg, robots.txt, sitemap.xml
+     */
+    "/((?!_next/static|_next/image|favicon.ico|icon.svg|icon|apple-icon|robots.txt|sitemap.xml).*)",
+  ],
 };
