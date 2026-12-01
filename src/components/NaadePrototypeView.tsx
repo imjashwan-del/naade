@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useCart } from "@/lib/cart-context";
 import { useWishlist } from "@/lib/wishlist-context";
 import { useToast } from "@/lib/toast-context";
+import { formatStockLabel } from "@/lib/format";
 
 export interface ProductItem {
   id: string;
@@ -22,6 +23,7 @@ export interface ProductItem {
   craftStory?: string | null;
   colourStory?: string | null;
   clothName?: string | null;
+  inventoryQuantity?: number;
   rawId?: number;
 }
 
@@ -33,14 +35,14 @@ const PRODUCT_FALLBACK_IMAGES = [
 ];
 
 const DEFAULT_PRODUCTS: ProductItem[] = [
-  { id: "p0", s: 0, name: "Pochampally Ikat Jacket", price: 6499, cats: ["Ikat Jackets", "New Arrivals"], tag: "New Arrival", ord: 8, slug: "naade-jacket-001", mainImageUrl: "/images/product-jacket-001.jpg" },
-  { id: "p1", s: 1, name: "Heritage Ikat Jacket", price: 7299, cats: ["Heritage Collection", "Ikat Jackets"], tag: "Best Seller", ord: 7, slug: "naade-jacket-002", mainImageUrl: "/images/product-jacket-002.jpg" },
-  { id: "p2", s: 2, name: "Classic Mandarin Jacket", price: 5499, cats: ["Classic Jackets"], tag: "", ord: 6, slug: "naade-jacket-003", mainImageUrl: "/images/product-jacket-001.jpg" },
-  { id: "p3", s: 3, name: "Indigo Ikat Bandi", price: 4999, cats: ["Ikat Jackets", "Classic Jackets"], tag: "", ord: 5, slug: "naade-jacket-004", mainImageUrl: "/images/product-jacket-002.jpg" },
-  { id: "p4", s: 4, name: "Gold Border Heritage Jacket", price: 8199, cats: ["Heritage Collection"], tag: "Best Seller", ord: 4, slug: "naade-jacket-005", mainImageUrl: "/images/product-jacket-001.jpg" },
-  { id: "p5", s: 5, name: "Madder Ikat Overshirt", price: 4599, cats: ["New Arrivals", "Ikat Jackets"], tag: "New Arrival", ord: 3, slug: "naade-jacket-006", mainImageUrl: "/images/product-shirt-001.jpg" },
-  { id: "p6", s: 6, name: "Ivory Classic Jacket", price: 5199, cats: ["Classic Jackets", "New Arrivals"], tag: "New Arrival", ord: 2, slug: "naade-jacket-007", mainImageUrl: "/images/product-shirt-002.jpg" },
-  { id: "p7", s: 7, name: "Loom Heritage Bandhgala", price: 9499, cats: ["Heritage Collection"], tag: "", ord: 1, slug: "naade-jacket-008", mainImageUrl: "/images/product-jacket-002.jpg" },
+  { id: "p0", s: 0, name: "Pochampally Ikat Jacket", price: 6499, cats: ["Ikat Jackets", "New Arrivals"], tag: "New Arrival", ord: 8, slug: "naade-jacket-001", mainImageUrl: "/images/product-jacket-001.jpg", inventoryQuantity: 25 },
+  { id: "p1", s: 1, name: "Heritage Ikat Jacket", price: 7299, cats: ["Heritage Collection", "Ikat Jackets"], tag: "Best Seller", ord: 7, slug: "naade-jacket-002", mainImageUrl: "/images/product-jacket-002.jpg", inventoryQuantity: 20 },
+  { id: "p2", s: 2, name: "Classic Mandarin Jacket", price: 5499, cats: ["Classic Jackets"], tag: "", ord: 6, slug: "naade-jacket-003", mainImageUrl: "/images/product-jacket-001.jpg", inventoryQuantity: 18 },
+  { id: "p3", s: 3, name: "Indigo Ikat Bandi", price: 4999, cats: ["Ikat Jackets", "Classic Jackets"], tag: "", ord: 5, slug: "naade-jacket-004", mainImageUrl: "/images/product-jacket-002.jpg", inventoryQuantity: 15 },
+  { id: "p4", s: 4, name: "Gold Border Heritage Jacket", price: 8199, cats: ["Heritage Collection"], tag: "Best Seller", ord: 4, slug: "naade-jacket-005", mainImageUrl: "/images/product-jacket-001.jpg", inventoryQuantity: 12 },
+  { id: "p5", s: 5, name: "Madder Ikat Overshirt", price: 4599, cats: ["New Arrivals", "Ikat Jackets"], tag: "New Arrival", ord: 3, slug: "naade-jacket-006", mainImageUrl: "/images/product-shirt-001.jpg", inventoryQuantity: 16 },
+  { id: "p6", s: 6, name: "Ivory Classic Jacket", price: 5199, cats: ["Classic Jackets", "New Arrivals"], tag: "New Arrival", ord: 2, slug: "naade-jacket-007", mainImageUrl: "/images/product-shirt-002.jpg", inventoryQuantity: 14 },
+  { id: "p7", s: 7, name: "Loom Heritage Bandhgala", price: 9499, cats: ["Heritage Collection"], tag: "", ord: 1, slug: "naade-jacket-008", mainImageUrl: "/images/product-jacket-002.jpg", inventoryQuantity: 10 },
 ];
 
 export function formatCatalogProducts(catalog: any[]): ProductItem[] {
@@ -66,6 +68,10 @@ export function formatCatalogProducts(catalog: any[]): ProductItem[] {
       craftStory: p.craftStory,
       colourStory: p.colourStory,
       clothName: p.clothName,
+      inventoryQuantity:
+        p.inventoryQuantity !== undefined && p.inventoryQuantity !== null
+          ? Number(p.inventoryQuantity)
+          : 10,
       rawId: Number(p.id) || (idx + 1),
     };
   });
@@ -482,6 +488,20 @@ export function NaadePrototypeView({ initialProducts }: { initialProducts?: any[
             <div className="eyebrow">Featured Piece</div>
             <h3 style={{ transition: "all 0.3s ease" }}>{currentFeatured.name}</h3>
             <div className="price">{inr(currentFeatured.price)}</div>
+            {currentFeatured.inventoryQuantity !== undefined && (
+              <div
+                style={{
+                  fontSize: "11px",
+                  fontWeight: 500,
+                  letterSpacing: "0.06em",
+                  color: "var(--mar)",
+                  marginTop: "-8px",
+                  marginBottom: "12px",
+                }}
+              >
+                {formatStockLabel(currentFeatured.inventoryQuantity)}
+              </div>
+            )}
             <p>
               {currentFeatured.description ||
                 "Handwoven Pochampally Ikat, cut in a clean contemporary silhouette and made to order."}
@@ -581,6 +601,11 @@ export function NaadePrototypeView({ initialProducts }: { initialProducts?: any[
                     </div>
                     <h4>{p.name}</h4>
                     <div className="pr">{inr(p.price)}</div>
+                    {p.inventoryQuantity !== undefined && (
+                      <div className="stock-note">
+                        {formatStockLabel(p.inventoryQuantity)}
+                      </div>
+                    )}
                     <button
                       className="add"
                       onClick={() => openPdp(p)}
@@ -735,9 +760,22 @@ export function NaadePrototypeView({ initialProducts }: { initialProducts?: any[
               <div>
                 <div className="eyebrow">Pochampally Ikat</div>
                 <h2>{activePdp.name}</h2>
-                <div style={{ color: "var(--gold)", fontSize: "20px", marginBottom: "12px" }}>
+                <div style={{ color: "var(--gold)", fontSize: "20px", marginBottom: "4px" }}>
                   {inr(activePdp.price)}
                 </div>
+                {activePdp.inventoryQuantity !== undefined && (
+                  <div
+                    style={{
+                      color: "var(--mar)",
+                      fontSize: "12px",
+                      fontWeight: 500,
+                      letterSpacing: "0.05em",
+                      marginBottom: "12px",
+                    }}
+                  >
+                    {formatStockLabel(activePdp.inventoryQuantity)}
+                  </div>
+                )}
                 <p>
                   {activePdp.description ||
                     `Handwoven Pochampally Ikat in ${CN[activePdp.s % 6].toLowerCase()}, cut in a clean contemporary silhouette and made to order for you.`}

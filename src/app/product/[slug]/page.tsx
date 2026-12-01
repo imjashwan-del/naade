@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { getProductBySlug } from "@/lib/products";
 import { ProductGallery } from "@/components/ProductGallery";
 import { AddToBagPanel } from "@/components/AddToBagPanel";
-import { formatPrice } from "@/lib/format";
+import { formatPrice, formatStockLabel } from "@/lib/format";
 import { Badge } from "@/components/Badge";
 
 export const dynamic = "force-dynamic";
@@ -47,6 +47,9 @@ export default async function ProductPage({
           </p>
           <p className="mt-4 text-xl font-medium text-[var(--color-charcoal)]">
             {formatPrice(product.price)}
+          </p>
+          <p className="mt-1.5 text-xs font-medium tracking-[0.06em] text-[var(--color-maroon)]">
+            {formatStockLabel(product.inventoryQuantity)}
           </p>
 
           {product.description ? (

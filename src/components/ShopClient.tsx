@@ -3,7 +3,7 @@
 import { useState, useMemo } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { formatPrice } from "@/lib/format";
+import { formatPrice, formatStockLabel } from "@/lib/format";
 import { useCart } from "@/lib/cart-context";
 import type { Product } from "@/db/schema";
 
@@ -373,6 +373,9 @@ export function ShopClient({ initialProducts }: ShopClientProps) {
                         <div className="pr text-sm font-medium mt-1 text-[var(--gold)]">
                           {formatPrice(p.price)}
                         </div>
+                        <p className="mt-1 text-[11px] font-medium tracking-[0.05em] text-[var(--mar)]">
+                          {formatStockLabel(p.inventoryQuantity)}
+                        </p>
                       </div>
                     </div>
 
@@ -416,8 +419,11 @@ export function ShopClient({ initialProducts }: ShopClientProps) {
             <h3 className="text-2xl font-serif-display mb-1 text-[var(--ink)]">
               {activeModalProduct.name}
             </h3>
-            <p className="text-base text-[var(--gold)] font-medium mb-4">
+            <p className="text-base text-[var(--gold)] font-medium mb-1">
               {formatPrice(activeModalProduct.price)}
+            </p>
+            <p className="text-xs font-medium tracking-[0.05em] text-[var(--mar)] mb-4">
+              {formatStockLabel(activeModalProduct.inventoryQuantity)}
             </p>
 
             <div className="border-t border-[var(--line)] pt-4 mt-2">

@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { Product } from "@/db/schema";
-import { formatPrice } from "@/lib/format";
+import { formatPrice, formatStockLabel } from "@/lib/format";
 import { Badge } from "./Badge";
 import { useWishlist } from "@/lib/wishlist-context";
 
@@ -77,6 +77,9 @@ export function ProductCard({ product }: { product: Product }) {
           {formatPrice(product.price)}
         </p>
       </div>
+      <p className="mt-1.5 text-[11px] font-medium tracking-[0.05em] text-[var(--mar)]">
+        {formatStockLabel(product.inventoryQuantity)}
+      </p>
     </div>
   );
 }
