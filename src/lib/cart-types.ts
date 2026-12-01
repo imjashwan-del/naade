@@ -19,6 +19,7 @@ export type CartItem = {
   isMadeToMeasure: boolean;
   measurements: Measurements | null;
   quantity: number;
+  maxQuantity?: number;
 };
 
 export const EMPTY_MEASUREMENTS: Measurements = {

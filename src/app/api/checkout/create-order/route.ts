@@ -38,9 +38,34 @@ export async function POST(req: NextRequest) {
 
   const { customer, items } = parsed.data;
 
-  // Load catalog to enrich items while accepting any price listed
+  // Load catalog to enrich items and validate inventory limits
   const catalogProducts = await getAllCatalogProducts().catch(() => []);
   const catalogMap = new Map(catalogProducts.map((p) => [Number(p.id), p]));
+
+  const qtyByProductId = new Map<number, number>();
+  for (const item of items) {
+    const pid = Number(item.productId);
+    qtyByProductId.set(pid, (qtyByProductId.get(pid) ?? 0) + item.quantity);
+  }
+  for (const [pid, totalRequested] of qtyByProductId) {
+    const catalogItem = catalogMap.get(pid);
+    if (catalogItem && typeof catalogItem.inventoryQuantity === "number") {
+      if (catalogItem.inventoryQuantity <= 0) {
+        return NextResponse.json(
+          { error: `${catalogItem.name} is currently out of stock.` },
+          { status: 409 },
+        );
+      }
+      if (totalRequested > catalogItem.inventoryQuantity) {
+        return NextResponse.json(
+          {
+            error: `Only ${catalogItem.inventoryQuantity} ${catalogItem.inventoryQuantity === 1 ? "piece" : "pieces"} left for ${catalogItem.name}.`,
+          },
+          { status: 409 },
+        );
+      }
+    }
+  }
 
   const resolvedItems = items.map((item) => {
     const catalogItem = catalogMap.get(Number(item.productId));

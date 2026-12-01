@@ -28,7 +28,7 @@ export function ShopClient({ initialProducts }: ShopClientProps) {
   const [measurements, setMeasurements] = useState({ chest: "", waist: "", length: "" });
   const [qty, setQty] = useState(1);
 
-  const { addItem } = useCart();
+  const { items: cartItems, addItem } = useCart();
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -105,6 +105,24 @@ export function ShopClient({ initialProducts }: ShopClientProps) {
 
   const handleConfirmAddToCart = () => {
     if (!activeModalProduct) return;
+    const maxStock = Math.max(0, Number(activeModalProduct.inventoryQuantity) || 0);
+    if (maxStock <= 0) {
+      showToast("This piece is currently out of stock");
+      return;
+    }
+    const inBagQty = cartItems
+      .filter((i) => Number(i.productId) === Number(activeModalProduct.id))
+      .reduce((sum, i) => sum + i.quantity, 0);
+    const remaining = Math.max(0, maxStock - inBagQty);
+    if (qty > maxStock || inBagQty + qty > maxStock) {
+      showToast(
+        remaining === 0
+          ? `All ${maxStock} available pieces are already in your bag`
+          : `Only ${remaining} more ${remaining === 1 ? "piece" : "pieces"} left in stock`
+      );
+      return;
+    }
+
     if (!selectedSize && !customMeasurements) {
       showToast("Please choose a size");
       return;
@@ -126,6 +144,7 @@ export function ShopClient({ initialProducts }: ShopClientProps) {
       category: activeModalProduct.category,
       price: activeModalProduct.price,
       quantity: qty,
+      maxQuantity: maxStock,
       size: customMeasurements ? "Custom" : selectedSize,
       isMadeToMeasure: customMeasurements,
       measurements: customMeasurements
@@ -512,35 +531,56 @@ export function ShopClient({ initialProducts }: ShopClientProps) {
               )}
 
               {/* Quantity */}
-              <div className="flex items-center justify-between mb-6">
-                <span className="text-xs uppercase tracking-[0.14em]">Quantity</span>
-                <div className="inline-flex items-center border border-[var(--line)]">
-                  <button
-                    type="button"
-                    onClick={() => setQty((q) => Math.max(1, q - 1))}
-                    className="w-9 h-9 flex items-center justify-center hover:bg-[var(--bg2)]"
-                  >
-                    −
-                  </button>
-                  <span className="w-10 text-center text-xs font-medium">{qty}</span>
-                  <button
-                    type="button"
-                    onClick={() => setQty((q) => q + 1)}
-                    className="w-9 h-9 flex items-center justify-center hover:bg-[var(--bg2)]"
-                  >
-                    +
-                  </button>
-                </div>
-              </div>
+              {(() => {
+                const maxStock = Math.max(
+                  0,
+                  Number(activeModalProduct.inventoryQuantity) || 0,
+                );
+                const outOfStock = maxStock <= 0;
+                return (
+                  <>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xs uppercase tracking-[0.14em]">Quantity</span>
+                      <div className="inline-flex items-center border border-[var(--line)]">
+                        <button
+                          type="button"
+                          disabled={outOfStock || qty <= 1}
+                          onClick={() => setQty((q) => Math.max(1, q - 1))}
+                          className="w-9 h-9 flex items-center justify-center hover:bg-[var(--bg2)] disabled:opacity-35 disabled:cursor-not-allowed"
+                        >
+                          −
+                        </button>
+                        <span className="w-10 text-center text-xs font-medium">{qty}</span>
+                        <button
+                          type="button"
+                          disabled={outOfStock || qty >= maxStock}
+                          onClick={() => setQty((q) => Math.min(maxStock, q + 1))}
+                          className="w-9 h-9 flex items-center justify-center hover:bg-[var(--bg2)] disabled:opacity-35 disabled:cursor-not-allowed"
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+                    {!outOfStock && qty >= maxStock && (
+                      <p className="text-[11px] font-medium text-[var(--mar)] text-right mb-4">
+                        Max available selected (Only {maxStock} {maxStock === 1 ? "piece" : "pieces"} left)
+                      </p>
+                    )}
 
-              {/* Add CTA */}
-              <button
-                type="button"
-                onClick={handleConfirmAddToCart}
-                className="btn s w-full text-center justify-center py-3.5 text-xs tracking-[0.2em]"
-              >
-                Add to Bag • {formatPrice(activeModalProduct.price * qty)}
-              </button>
+                    {/* Add CTA */}
+                    <button
+                      type="button"
+                      disabled={outOfStock}
+                      onClick={handleConfirmAddToCart}
+                      className="btn s w-full text-center justify-center py-3.5 text-xs tracking-[0.2em] mt-4 disabled:opacity-50"
+                    >
+                      {outOfStock
+                        ? "Out of Stock"
+                        : `Add to Bag • ${formatPrice(activeModalProduct.price * qty)}`}
+                    </button>
+                  </>
+                );
+              })()}
             </div>
           </div>
         </div>

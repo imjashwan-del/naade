@@ -16,7 +16,20 @@ const MEASUREMENT_LABELS: { key: keyof NonNullable<CartItem["measurements"]>; la
 ];
 
 export function CartItemRow({ item }: { item: CartItem }) {
-  const { updateQuantity, removeItem } = useCart();
+  const { items, updateQuantity, removeItem } = useCart();
+  const cap =
+    item.maxQuantity !== undefined && item.maxQuantity >= 0
+      ? item.maxQuantity
+      : 99;
+  const otherQty = items
+    .filter(
+      (i) =>
+        i.cartItemId !== item.cartItemId &&
+        Number(i.productId) === Number(item.productId),
+    )
+    .reduce((s, i) => s + i.quantity, 0);
+  const maxAllowed = Math.max(1, cap - otherQty);
+  const atLimit = item.quantity >= maxAllowed;
 
   return (
     <div className="flex gap-4 border-b border-[var(--color-line)] py-6 sm:gap-6">
@@ -76,12 +89,18 @@ export function CartItemRow({ item }: { item: CartItem }) {
             <button
               type="button"
               aria-label="Increase quantity"
+              disabled={atLimit}
               onClick={() => updateQuantity(item.cartItemId, item.quantity + 1)}
-              className="h-full w-9 text-base text-[var(--color-charcoal)]"
+              className="h-full w-9 text-base text-[var(--color-charcoal)] disabled:opacity-35 disabled:cursor-not-allowed"
             >
               +
             </button>
           </div>
+          {item.maxQuantity !== undefined && atLimit ? (
+            <span className="text-[11px] font-medium text-[var(--color-maroon)]">
+              Max ({item.maxQuantity} left)
+            </span>
+          ) : null}
           <button
             type="button"
             onClick={() => removeItem(item.cartItemId)}

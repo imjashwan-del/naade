@@ -282,7 +282,11 @@ export function ProductForm({ product }: { product?: Product }) {
         images: [],
         price: finalPrice,
         availableSizes: finalSizes,
-        inventoryQuantity: Number(values.inventoryQuantity) || 10,
+        inventoryQuantity:
+          Number.isFinite(Number(values.inventoryQuantity)) &&
+          Number(values.inventoryQuantity) >= 0
+            ? Math.round(Number(values.inventoryQuantity))
+            : 10,
         sortOrder: Number(values.sortOrder) || 0,
       };
 

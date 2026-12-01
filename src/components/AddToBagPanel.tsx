@@ -24,7 +24,7 @@ type ProductForCart = {
 
 export function AddToBagPanel({ product }: { product: ProductForCart }) {
   const router = useRouter();
-  const { addItem } = useCart();
+  const { items, addItem } = useCart();
   const hasStandardSizes = product.availableSizes.length > 0;
   const [mode, setMode] = useState<"standard" | "measure">(
     hasStandardSizes ? "standard" : "measure"
@@ -35,7 +35,12 @@ export function AddToBagPanel({ product }: { product: ProductForCart }) {
   const [error, setError] = useState<string | null>(null);
   const [justAdded, setJustAdded] = useState(false);
 
-  const outOfStock = product.inventoryQuantity <= 0;
+  const maxStock = Math.max(0, Number(product.inventoryQuantity) || 0);
+  const outOfStock = maxStock <= 0;
+  const inBagQty = items
+    .filter((i) => Number(i.productId) === Number(product.id))
+    .reduce((sum, i) => sum + i.quantity, 0);
+  const remainingAddable = Math.max(0, maxStock - inBagQty);
 
   const measurementErrors = useMemo(() => {
     if (mode !== "measure") return {};
@@ -73,6 +78,19 @@ export function AddToBagPanel({ product }: { product: ProductForCart }) {
       }
     }
 
+    if (quantity > maxStock) {
+      setError(`Only ${maxStock} ${maxStock === 1 ? "piece" : "pieces"} left in stock.`);
+      return;
+    }
+    if (inBagQty + quantity > maxStock) {
+      setError(
+        remainingAddable === 0
+          ? `You already have all ${maxStock} available pieces in your bag.`
+          : `Only ${remainingAddable} more ${remainingAddable === 1 ? "piece" : "pieces"} can be added (${maxStock} total left).`
+      );
+      return;
+    }
+
     addItem({
       productId: product.id,
       slug: product.slug,
@@ -84,6 +102,7 @@ export function AddToBagPanel({ product }: { product: ProductForCart }) {
       isMadeToMeasure: mode === "measure",
       measurements: mode === "measure" ? measurements : null,
       quantity,
+      maxQuantity: maxStock,
     });
     setError(null);
     setJustAdded(true);
@@ -92,6 +111,18 @@ export function AddToBagPanel({ product }: { product: ProductForCart }) {
   function handleBuyNow() {
     if (outOfStock) {
       setError("This piece is currently out of stock.");
+      return;
+    }
+    if (quantity > maxStock) {
+      setError(`Only ${maxStock} ${maxStock === 1 ? "piece" : "pieces"} left in stock.`);
+      return;
+    }
+    if (inBagQty + quantity > maxStock) {
+      setError(
+        remainingAddable === 0
+          ? `All ${maxStock} available pieces are already in your bag — proceed to Checkout from your bag.`
+          : `Only ${remainingAddable} more ${remainingAddable === 1 ? "piece" : "pieces"} can be added (${maxStock} total left).`
+      );
       return;
     }
     const chosenSize = mode === "standard" ? (selectedSize || product.availableSizes[0] || "M") : null;
@@ -111,6 +142,7 @@ export function AddToBagPanel({ product }: { product: ProductForCart }) {
       isMadeToMeasure: mode === "measure",
       measurements: mode === "measure" ? measurements : null,
       quantity,
+      maxQuantity: maxStock,
     });
 
     router.push("/checkout");
@@ -189,8 +221,12 @@ export function AddToBagPanel({ product }: { product: ProductForCart }) {
           <button
             type="button"
             aria-label="Decrease quantity"
-            onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-            className="h-full w-11 text-lg text-[var(--color-charcoal)]"
+            disabled={outOfStock || quantity <= 1}
+            onClick={() => {
+              setQuantity((q) => Math.max(1, q - 1));
+              setError(null);
+            }}
+            className="h-full w-11 text-lg text-[var(--color-charcoal)] disabled:opacity-35 disabled:cursor-not-allowed"
           >
             −
           </button>
@@ -198,12 +234,21 @@ export function AddToBagPanel({ product }: { product: ProductForCart }) {
           <button
             type="button"
             aria-label="Increase quantity"
-            onClick={() => setQuantity((q) => Math.min(99, q + 1))}
-            className="h-full w-11 text-lg text-[var(--color-charcoal)]"
+            disabled={outOfStock || quantity >= maxStock}
+            onClick={() => {
+              setQuantity((q) => Math.min(maxStock, q + 1));
+              setError(null);
+            }}
+            className="h-full w-11 text-lg text-[var(--color-charcoal)] disabled:opacity-35 disabled:cursor-not-allowed"
           >
             +
           </button>
         </div>
+        {!outOfStock && quantity >= maxStock && (
+          <p className="mt-1.5 text-[11px] font-medium text-[var(--color-maroon)]">
+            Maximum available quantity selected (Only {maxStock} {maxStock === 1 ? "piece" : "pieces"} left)
+          </p>
+        )}
       </div>
 
       {error ? <p className="text-sm text-[var(--color-maroon)]">{error}</p> : null}

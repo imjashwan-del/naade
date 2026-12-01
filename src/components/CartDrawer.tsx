@@ -100,7 +100,22 @@ export function CartDrawer() {
             </div>
           ) : (
             <div className="divide-y divide-[var(--color-line)]">
-              {items.map((item) => (
+              {items.map((item) => {
+                const cap =
+                  item.maxQuantity !== undefined && item.maxQuantity >= 0
+                    ? item.maxQuantity
+                    : 99;
+                const otherQty = items
+                  .filter(
+                    (i) =>
+                      i.cartItemId !== item.cartItemId &&
+                      Number(i.productId) === Number(item.productId),
+                  )
+                  .reduce((s, i) => s + i.quantity, 0);
+                const maxAllowed = Math.max(1, cap - otherQty);
+                const atLimit = item.quantity >= maxAllowed;
+
+                return (
                 <div key={item.cartItemId} className="flex gap-4 py-5">
                   <div className="relative aspect-[3/4] w-20 flex-none overflow-hidden bg-[var(--color-offwhite)]">
                     <Image
@@ -129,6 +144,11 @@ export function CartDrawer() {
                             ? `Size: ${item.size}`
                             : ""}
                       </p>
+                      {item.maxQuantity !== undefined && atLimit && (
+                        <p className="mt-1 text-[10px] font-medium text-[var(--color-maroon)]">
+                          Max available ({item.maxQuantity} left)
+                        </p>
+                      )}
                     </div>
 
                     <div className="flex items-center justify-between pt-3">
@@ -152,10 +172,11 @@ export function CartDrawer() {
                         <button
                           type="button"
                           aria-label="Increase quantity"
+                          disabled={atLimit}
                           onClick={() =>
                             updateQuantity(item.cartItemId, item.quantity + 1)
                           }
-                          className="h-full px-2.5 text-sm text-[var(--color-charcoal)] hover:bg-neutral-100"
+                          className="h-full px-2.5 text-sm text-[var(--color-charcoal)] hover:bg-neutral-100 disabled:opacity-35 disabled:cursor-not-allowed"
                         >
                           +
                         </button>
@@ -171,7 +192,8 @@ export function CartDrawer() {
                     </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

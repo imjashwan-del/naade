@@ -308,6 +308,26 @@ export function NaadePrototypeView({ initialProducts }: { initialProducts?: any[
     }
 
     const prodIdNum = activePdp.rawId || (parseInt(activePdp.id.replace("p", "")) + 1);
+    const maxStock =
+      activePdp.inventoryQuantity !== undefined && activePdp.inventoryQuantity !== null
+        ? Math.max(0, Number(activePdp.inventoryQuantity))
+        : 99;
+    if (maxStock <= 0) {
+      showToast("This piece is currently out of stock");
+      return false;
+    }
+    const inBagQty = cartItems
+      .filter((i) => Number(i.productId) === Number(prodIdNum))
+      .reduce((sum, i) => sum + i.quantity, 0);
+    const remaining = Math.max(0, maxStock - inBagQty);
+    if (pdpQty > maxStock || inBagQty + pdpQty > maxStock) {
+      showToast(
+        remaining === 0
+          ? `All ${maxStock} available pieces are already in your bag`
+          : `Only ${remaining} more ${remaining === 1 ? "piece" : "pieces"} left in stock`
+      );
+      return false;
+    }
 
     addItem({
       id: prodIdNum,
@@ -337,6 +357,7 @@ export function NaadePrototypeView({ initialProducts }: { initialProducts?: any[
       slug: activePdp.slug || activePdp.id,
       category: activePdp.cats[0] || "Ikat Jackets",
       quantity: pdpQty,
+      maxQuantity: maxStock,
       imageUrl: activePdp.mainImageUrl || prodUrls[activePdp.id]?.h || "/images/product-jacket-001.jpg",
     } as any);
 
@@ -833,32 +854,63 @@ export function NaadePrototypeView({ initialProducts }: { initialProducts?: any[
                 </div>
 
                 <div className="lab">Quantity</div>
-                <span className="q">
-                  <button id="qm" onClick={() => setPdpQty(Math.max(1, pdpQty - 1))}>
-                    &minus;
-                  </button>
-                  <span id="qv">{pdpQty}</span>
-                  <button id="qp" onClick={() => setPdpQty(pdpQty + 1)}>
-                    +
-                  </button>
-                </span>
+                {(() => {
+                  const maxStock =
+                    activePdp.inventoryQuantity !== undefined &&
+                    activePdp.inventoryQuantity !== null
+                      ? Math.max(0, Number(activePdp.inventoryQuantity))
+                      : 99;
+                  const outOfStock = maxStock <= 0;
+                  return (
+                    <>
+                      <span className="q">
+                        <button
+                          id="qm"
+                          disabled={outOfStock || pdpQty <= 1}
+                          style={{ opacity: outOfStock || pdpQty <= 1 ? 0.4 : 1 }}
+                          onClick={() => setPdpQty(Math.max(1, pdpQty - 1))}
+                        >
+                          &minus;
+                        </button>
+                        <span id="qv">{pdpQty}</span>
+                        <button
+                          id="qp"
+                          disabled={outOfStock || pdpQty >= maxStock}
+                          style={{ opacity: outOfStock || pdpQty >= maxStock ? 0.4 : 1 }}
+                          onClick={() => setPdpQty(Math.min(maxStock, pdpQty + 1))}
+                        >
+                          +
+                        </button>
+                      </span>
+                      {!outOfStock && pdpQty >= maxStock && (
+                        <div style={{ fontSize: "11px", color: "var(--mar)", marginTop: "6px" }}>
+                          Max available selected (Only {maxStock} {maxStock === 1 ? "piece" : "pieces"} left)
+                        </div>
+                      )}
 
-                <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", margin: "24px 0" }}>
-                  <button
-                    className="btn s"
-                    id="ac"
-                    onClick={() => handleAddToCart({ openDrawer: true, showToastMsg: true })}
-                  >
-                    Add to Cart
-                  </button>
-                  <button
-                    className="btn"
-                    id="bn"
-                    onClick={handleBuyNow}
-                  >
-                    Buy Now
-                  </button>
-                </div>
+                      <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", margin: "24px 0" }}>
+                        <button
+                          className="btn s"
+                          id="ac"
+                          disabled={outOfStock}
+                          style={{ opacity: outOfStock ? 0.5 : 1 }}
+                          onClick={() => handleAddToCart({ openDrawer: true, showToastMsg: true })}
+                        >
+                          {outOfStock ? "Out of Stock" : "Add to Cart"}
+                        </button>
+                        <button
+                          className="btn"
+                          id="bn"
+                          disabled={outOfStock}
+                          style={{ opacity: outOfStock ? 0.5 : 1 }}
+                          onClick={handleBuyNow}
+                        >
+                          Buy Now
+                        </button>
+                      </div>
+                    </>
+                  );
+                })()}
 
                 <details open>
                   <summary>Product information</summary>

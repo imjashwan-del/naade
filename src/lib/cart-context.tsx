@@ -48,8 +48,39 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
   useEffect(() => {
-    setItems(readStoredCart());
+    const stored = readStoredCart();
+    setItems(stored);
     setIsLoaded(true);
+
+    // Sync live inventory caps for items already in localStorage
+    fetch("/api/products")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        const prods: Array<{ id: number; inventoryQuantity?: number }> =
+          data?.products || [];
+        if (prods.length === 0) return;
+        const stockMap = new Map(
+          prods.map((p) => [
+            Number(p.id),
+            p.inventoryQuantity !== undefined && p.inventoryQuantity !== null
+              ? Math.max(0, Number(p.inventoryQuantity))
+              : 99,
+          ]),
+        );
+        setItems((prev) =>
+          prev.map((item) => {
+            const liveMax = stockMap.get(Number(item.productId));
+            if (liveMax === undefined) return item;
+            return {
+              ...item,
+              maxQuantity: liveMax,
+              quantity:
+                liveMax > 0 ? Math.min(item.quantity, liveMax) : item.quantity,
+            };
+          }),
+        );
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -62,15 +93,36 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const addItem = useCallback((newItem: Omit<CartItem, "cartItemId">) => {
     setItems((prev) => {
+      const cap =
+        newItem.maxQuantity !== undefined && newItem.maxQuantity >= 0
+          ? newItem.maxQuantity
+          : 99;
+      if (cap <= 0) return prev;
+
+      const otherVariantsQty = prev
+        .filter(
+          (item) =>
+            Number(item.productId) === Number(newItem.productId) &&
+            cartItemVariantKey(item) !== cartItemVariantKey(newItem),
+        )
+        .reduce((sum, item) => sum + item.quantity, 0);
+      const maxForThisVariant = Math.max(0, cap - otherVariantsQty);
+      if (maxForThisVariant <= 0) return prev;
+
       const key = cartItemVariantKey(newItem);
       const existingIndex = prev.findIndex(
         (item) => cartItemVariantKey(item) === key
       );
       if (existingIndex >= 0) {
         const next = [...prev];
+        const nextQty = Math.min(
+          maxForThisVariant,
+          next[existingIndex].quantity + newItem.quantity,
+        );
         next[existingIndex] = {
           ...next[existingIndex],
-          quantity: next[existingIndex].quantity + newItem.quantity,
+          maxQuantity: newItem.maxQuantity ?? next[existingIndex].maxQuantity,
+          quantity: Math.max(1, nextQty),
         };
         return next;
       }
@@ -78,7 +130,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
         typeof crypto !== "undefined" && "randomUUID" in crypto
           ? crypto.randomUUID()
           : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-      return [...prev, { ...newItem, cartItemId }];
+      return [
+        ...prev,
+        {
+          ...newItem,
+          quantity: Math.max(1, Math.min(maxForThisVariant, newItem.quantity)),
+          cartItemId,
+        },
+      ];
     });
     setIsDrawerOpen(true);
   }, []);
@@ -88,13 +147,28 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const updateQuantity = useCallback((cartItemId: string, quantity: number) => {
-    setItems((prev) =>
-      prev.map((item) =>
+    setItems((prev) => {
+      const target = prev.find((i) => i.cartItemId === cartItemId);
+      if (!target) return prev;
+      const cap =
+        target.maxQuantity !== undefined && target.maxQuantity >= 0
+          ? target.maxQuantity
+          : 99;
+      const otherVariantsQty = prev
+        .filter(
+          (i) =>
+            i.cartItemId !== cartItemId &&
+            Number(i.productId) === Number(target.productId),
+        )
+        .reduce((sum, i) => sum + i.quantity, 0);
+      const maxAllowed = Math.max(1, cap - otherVariantsQty);
+
+      return prev.map((item) =>
         item.cartItemId === cartItemId
-          ? { ...item, quantity: Math.max(1, Math.min(99, quantity)) }
-          : item
-      )
-    );
+          ? { ...item, quantity: Math.max(1, Math.min(maxAllowed, quantity)) }
+          : item,
+      );
+    });
   }, []);
 
   const clearCart = useCallback(() => {
