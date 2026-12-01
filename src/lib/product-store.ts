@@ -14,6 +14,14 @@ const INITIAL_PRODUCTS: Product[] = FALLBACK_PRODUCTS.map((p, idx) => ({
   id: Math.abs(p.id) || idx + 1,
 }));
 
+function isNetlifyBlobsAvailable(): boolean {
+  return Boolean(
+    process.env.NETLIFY ||
+      process.env.NETLIFY_BLOBS_CONTEXT ||
+      process.env.SITE_ID,
+  );
+}
+
 export async function getAllCatalogProducts(): Promise<Product[]> {
   // 1. Try reading from active database (PGlite / PostgreSQL)
   try {
@@ -30,14 +38,16 @@ export async function getAllCatalogProducts(): Promise<Product[]> {
   }
 
   // 2. Try Netlify Blobs if configured
-  try {
-    const store = getStore(STORE_NAME);
-    const data = (await store.get(BLOB_KEY, { type: "json" })) as Product[] | null;
-    if (Array.isArray(data) && data.length > 0) {
-      return data;
+  if (isNetlifyBlobsAvailable()) {
+    try {
+      const store = getStore(STORE_NAME);
+      const data = (await store.get(BLOB_KEY, { type: "json" })) as Product[] | null;
+      if (Array.isArray(data) && data.length > 0) {
+        return data;
+      }
+    } catch {
+      // Blobs not configured or failed
     }
-  } catch {
-    // Blobs not configured or failed
   }
 
   // 3. Fallback to built-in catalog
@@ -46,6 +56,14 @@ export async function getAllCatalogProducts(): Promise<Product[]> {
 
 export async function saveCatalogProduct(newProduct: Partial<Product>): Promise<Product> {
   const nextId = Date.now();
+  const galleryImages = Array.isArray(newProduct.galleryImages)
+    ? newProduct.galleryImages
+    : [];
+  const images =
+    Array.isArray(newProduct.images) && newProduct.images.length > 0
+      ? newProduct.images
+      : galleryImages;
+
   const fullProduct: Product = {
     id: nextId,
     name: newProduct.name || "Contemporary Ikat Creation",
@@ -58,9 +76,9 @@ export async function saveCatalogProduct(newProduct: Partial<Product>): Promise<
     weaveType: newProduct.weaveType || "Traditional Double Ikat",
     colourStory: newProduct.colourStory || "Natural Heritage Dyes",
     craftStory: newProduct.craftStory || "Handcrafted by master artisans in Telangana.",
-    mainImageUrl: newProduct.mainImageUrl || "/images/hero.jpg",
-    galleryImages: Array.isArray(newProduct.galleryImages) ? newProduct.galleryImages : [],
-    images: Array.isArray(newProduct.images) ? newProduct.images : [],
+    mainImageUrl: newProduct.mainImageUrl || galleryImages[0] || "/images/hero.jpg",
+    galleryImages,
+    images,
     productVideoUrl: newProduct.productVideoUrl ?? null,
     availableSizes:
       Array.isArray(newProduct.availableSizes) && newProduct.availableSizes.length > 0
@@ -76,28 +94,47 @@ export async function saveCatalogProduct(newProduct: Partial<Product>): Promise<
     updatedAt: new Date(),
   };
 
-  // Persist to DB
+  // Persist to DB (retry with unique slug suffix on collision)
   try {
-    const [inserted] = await db
-      .insert(products)
-      .values({
-        ...fullProduct,
-        id: undefined as any,
-      })
-      .returning();
-    if (inserted) {
-      fullProduct.id = inserted.id;
+    const insertValues = { ...fullProduct } as Record<string, unknown>;
+    delete insertValues.id;
+
+    try {
+      const [inserted] = await db
+        .insert(products)
+        .values(insertValues as typeof products.$inferInsert)
+        .returning();
+      if (inserted) {
+        return inserted;
+      }
+    } catch (firstErr) {
+      const msg = firstErr instanceof Error ? firstErr.message : String(firstErr);
+      if (msg.toLowerCase().includes("unique") || msg.includes("23505")) {
+        const uniqueSuffix = Date.now().toString(36).slice(-5);
+        insertValues.slug = `${fullProduct.slug}-${uniqueSuffix}`;
+        const [retried] = await db
+          .insert(products)
+          .values(insertValues as typeof products.$inferInsert)
+          .returning();
+        if (retried) {
+          return retried;
+        }
+      } else {
+        throw firstErr;
+      }
     }
   } catch (dbErr) {
     console.warn("Could not insert product into DB:", dbErr);
   }
 
-  // Persist to Blobs if available
-  try {
-    const store = getStore(STORE_NAME);
-    const current = await getAllCatalogProducts();
-    await store.setJSON(BLOB_KEY, [fullProduct, ...current]);
-  } catch {}
+  // Persist to Netlify Blobs only when running in Netlify Blobs environment
+  if (isNetlifyBlobsAvailable()) {
+    try {
+      const store = getStore(STORE_NAME);
+      const current = await getAllCatalogProducts();
+      await store.setJSON(BLOB_KEY, [fullProduct, ...current]);
+    } catch {}
+  }
 
   return fullProduct;
 }
@@ -107,13 +144,23 @@ export async function updateCatalogProduct(
   updates: Partial<Product>,
 ): Promise<Product | null> {
   const targetId = Number(id);
+  const cleanUpdates: Partial<Product> = { ...updates };
+  delete (cleanUpdates as Record<string, unknown>).id;
+  delete (cleanUpdates as Record<string, unknown>).createdAt;
+
+  if (
+    Array.isArray(cleanUpdates.galleryImages) &&
+    (!Array.isArray(cleanUpdates.images) || cleanUpdates.images.length === 0)
+  ) {
+    cleanUpdates.images = cleanUpdates.galleryImages;
+  }
 
   // Update in DB
   try {
     const [updatedDb] = await db
       .update(products)
       .set({
-        ...updates,
+        ...cleanUpdates,
         updatedAt: new Date(),
       })
       .where(eq(products.id, targetId))
@@ -126,23 +173,25 @@ export async function updateCatalogProduct(
     console.warn("Could not update product in DB:", dbErr);
   }
 
-  // Update in Blobs if available
-  try {
-    const current = await getAllCatalogProducts();
-    const idx = current.findIndex((p) => Number(p.id) === targetId);
-    if (idx !== -1) {
-      const updatedProduct: Product = {
-        ...current[idx],
-        ...updates,
-        id: current[idx].id,
-        updatedAt: new Date(),
-      };
-      current[idx] = updatedProduct;
-      const store = getStore(STORE_NAME);
-      await store.setJSON(BLOB_KEY, current);
-      return updatedProduct;
-    }
-  } catch {}
+  // Update in Netlify Blobs only when running in Netlify Blobs environment
+  if (isNetlifyBlobsAvailable()) {
+    try {
+      const current = await getAllCatalogProducts();
+      const idx = current.findIndex((p) => Number(p.id) === targetId);
+      if (idx !== -1) {
+        const updatedProduct: Product = {
+          ...current[idx],
+          ...cleanUpdates,
+          id: current[idx].id,
+          updatedAt: new Date(),
+        };
+        current[idx] = updatedProduct;
+        const store = getStore(STORE_NAME);
+        await store.setJSON(BLOB_KEY, current);
+        return updatedProduct;
+      }
+    } catch {}
+  }
 
   return null;
 }
@@ -157,14 +206,16 @@ export async function deleteCatalogProduct(id: number): Promise<boolean> {
     console.warn("Could not delete product from DB:", dbErr);
   }
 
-  // Delete from Blobs if available
-  try {
-    const current = await getAllCatalogProducts();
-    const filtered = current.filter((p) => Number(p.id) !== targetId);
-    const store = getStore(STORE_NAME);
-    await store.setJSON(BLOB_KEY, filtered);
-    return true;
-  } catch {}
+  // Delete from Netlify Blobs only when running in Netlify Blobs environment
+  if (isNetlifyBlobsAvailable()) {
+    try {
+      const current = await getAllCatalogProducts();
+      const filtered = current.filter((p) => Number(p.id) !== targetId);
+      const store = getStore(STORE_NAME);
+      await store.setJSON(BLOB_KEY, filtered);
+      return true;
+    } catch {}
+  }
 
   return true;
 }

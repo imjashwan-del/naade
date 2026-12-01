@@ -1,32 +1,40 @@
 import { NextRequest, NextResponse } from "next/server";
 import { productInputSchema } from "@/lib/admin-validation";
 import { getAllCatalogProducts, saveCatalogProduct } from "@/lib/product-store";
-import { db } from "@/db";
-import { products } from "@/db/schema";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const headers = {
+    "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+  };
   try {
+    const summary = req.nextUrl.searchParams.get("summary") === "1";
     const catalog = await getAllCatalogProducts();
-    return NextResponse.json(
-      { products: catalog },
-      {
-        headers: {
-          "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
-        },
-      },
-    );
+
+    const result = summary
+      ? catalog.map((p) => ({
+          id: p.id,
+          name: p.name,
+          slug: p.slug,
+          category: p.category,
+          price: p.price,
+          productCode: p.productCode,
+          mainImageUrl: p.mainImageUrl,
+          inventoryQuantity: p.inventoryQuantity,
+          isActive: p.isActive,
+          isFeatured: p.isFeatured,
+          isNewArrival: p.isNewArrival,
+          sortOrder: p.sortOrder,
+          createdAt: p.createdAt,
+          updatedAt: p.updatedAt,
+        }))
+      : catalog;
+
+    return NextResponse.json({ products: result }, { headers });
   } catch (error) {
     console.error("Failed to load products for admin:", error);
-    return NextResponse.json(
-      { products: [] },
-      {
-        headers: {
-          "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
-        },
-      },
-    );
+    return NextResponse.json({ products: [] }, { headers });
   }
 }
 
@@ -35,8 +43,22 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => ({}));
     const parsed = productInputSchema.safeParse(body || {});
 
+    const galleryImages = Array.isArray(body?.galleryImages)
+      ? body.galleryImages
+      : [];
+    const images =
+      Array.isArray(body?.images) && body.images.length > 0
+        ? body.images
+        : galleryImages;
+
     const data = parsed.success
-      ? parsed.data
+      ? {
+          ...parsed.data,
+          images:
+            parsed.data.images.length > 0
+              ? parsed.data.images
+              : parsed.data.galleryImages,
+        }
       : {
           name: body?.name || "Contemporary Ikat Creation",
           slug: `naade-${Date.now().toString(36)}`,
@@ -48,9 +70,9 @@ export async function POST(req: NextRequest) {
           weaveType: body?.weaveType || "Traditional Double Ikat",
           colourStory: body?.colourStory || "Natural Heritage Dyes",
           craftStory: body?.craftStory || "Handcrafted by master artisans in Telangana.",
-          mainImageUrl: body?.mainImageUrl || "/images/hero.jpg",
-          galleryImages: Array.isArray(body?.galleryImages) ? body.galleryImages : [],
-          images: Array.isArray(body?.images) ? body.images : [],
+          mainImageUrl: body?.mainImageUrl || galleryImages[0] || "/images/hero.jpg",
+          galleryImages,
+          images,
           availableSizes:
             Array.isArray(body?.availableSizes) && body.availableSizes.length > 0
               ? body.availableSizes
@@ -63,23 +85,15 @@ export async function POST(req: NextRequest) {
           sortOrder: Number(body?.sortOrder) || 0,
         };
 
-    // Save directly to persistent cloud store
-    const saved = await saveCatalogProduct(data as any);
-
-    // Also attempt DB insert if DB is connected
-    try {
-      await db.insert(products).values({
-        ...saved,
-        id: undefined as any,
-      } as any);
-    } catch {}
+    // Save once to active catalog storage (DB + optional Netlify Blobs)
+    const saved = await saveCatalogProduct(data);
 
     return NextResponse.json({ product: saved }, { status: 201 });
   } catch (err) {
     console.error("Failed to save product:", err);
     return NextResponse.json(
       { error: "Unable to save product. Please try again." },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

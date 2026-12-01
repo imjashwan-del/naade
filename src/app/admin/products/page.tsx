@@ -12,7 +12,7 @@ export default function AdminProductsPage() {
 
   async function load() {
     setLoading(true);
-    const res = await fetch(`/api/admin/products?_t=${Date.now()}`, {
+    const res = await fetch(`/api/admin/products?summary=1&_t=${Date.now()}`, {
       cache: "no-store",
     });
     const data = await res.json();

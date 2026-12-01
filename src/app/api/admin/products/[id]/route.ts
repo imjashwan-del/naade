@@ -5,9 +5,6 @@ import {
   deleteCatalogProduct,
 } from "@/lib/product-store";
 import { productInputSchema } from "@/lib/admin-validation";
-import { db } from "@/db";
-import { products } from "@/db/schema";
-import { eq } from "drizzle-orm";
 
 export const dynamic = "force-dynamic";
 
@@ -34,19 +31,26 @@ export async function PUT(
   const { id } = await params;
   const numId = Number(id);
   const body = await req.json().catch(() => null);
-  const parsed = productInputSchema.safeParse(body);
+  if (!body || typeof body !== "object") {
+    return NextResponse.json({ error: "Invalid request payload" }, { status: 400 });
+  }
 
-  const dataToUpdate = parsed.success ? parsed.data : body;
+  const parsed = productInputSchema.safeParse(body);
+  const dataToUpdate = parsed.success
+    ? {
+        ...parsed.data,
+        images:
+          parsed.data.images.length > 0
+            ? parsed.data.images
+            : parsed.data.galleryImages,
+      }
+    : body;
+
   const updated = await updateCatalogProduct(numId, dataToUpdate);
 
   if (!updated) {
     return NextResponse.json({ error: "Product not found" }, { status: 404 });
   }
-
-  // Also update DB if available
-  try {
-    await db.update(products).set(dataToUpdate).where(eq(products.id, numId));
-  } catch {}
 
   return NextResponse.json(
     { product: updated },
@@ -79,13 +83,6 @@ export async function PATCH(
     return NextResponse.json({ error: "Product not found" }, { status: 404 });
   }
 
-  try {
-    await db
-      .update(products)
-      .set({ isActive: body.isActive, updatedAt: new Date() })
-      .where(eq(products.id, numId));
-  } catch {}
-
   return NextResponse.json(
     { product: updated },
     {
@@ -103,10 +100,6 @@ export async function DELETE(
   const { id } = await params;
   const numId = Number(id);
   const deleted = await deleteCatalogProduct(numId);
-
-  try {
-    await db.delete(products).where(eq(products.id, numId));
-  } catch {}
 
   if (!deleted) {
     return NextResponse.json({ error: "Product not found" }, { status: 404 });

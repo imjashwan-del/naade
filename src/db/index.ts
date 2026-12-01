@@ -29,10 +29,7 @@ function createDatabase() {
       }
     }
     const client = globalForDb.__naadeLocalPGlite ?? new PGlite(dataDirectory);
-
-    if (process.env.NODE_ENV !== "production") {
-      globalForDb.__naadeLocalPGlite = client;
-    }
+    globalForDb.__naadeLocalPGlite = client;
 
     return drizzlePGlite({ client });
   }
@@ -54,9 +51,7 @@ function createDatabase() {
           : undefined,
     });
 
-  if (process.env.NODE_ENV !== "production") {
-    globalForDb.__arenaNextJsPostgresqlPool = pool;
-  }
+  globalForDb.__arenaNextJsPostgresqlPool = pool;
 
   return drizzlePostgres(pool);
 }

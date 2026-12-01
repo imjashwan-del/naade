@@ -15,6 +15,14 @@ const ALLOWED_TYPES = [
   "image/svg+xml",
 ];
 
+function isNetlifyBlobsAvailable(): boolean {
+  return Boolean(
+    process.env.NETLIFY ||
+      process.env.NETLIFY_BLOBS_CONTEXT ||
+      process.env.SITE_ID,
+  );
+}
+
 export async function POST(req: NextRequest) {
   try {
     const formData = await req.formData().catch(() => null);
@@ -26,7 +34,7 @@ export async function POST(req: NextRequest) {
 
     if (!ALLOWED_TYPES.includes(file.type)) {
       return NextResponse.json(
-        { error: "Only JPG, PNG, WEBP, or SVG images are allowed" },
+        { error: "Only JPG, PNG, WEBP, GIF, or SVG images are allowed" },
         { status: 400 },
       );
     }
@@ -47,31 +55,37 @@ export async function POST(req: NextRequest) {
           ? "webp"
           : file.type === "image/svg+xml"
             ? "svg"
-            : "jpg";
+            : file.type === "image/gif"
+              ? "gif"
+              : "jpg";
     const filename = `${randomUUID()}.${ext}`;
 
-    // 1. Try Netlify Blobs storage (preferred cloud persistent object store)
-    try {
-      const store = getStore("product-images");
-      await store.set(filename, arrayBuffer, {
-        metadata: { contentType: file.type },
-      });
-      return NextResponse.json({ url: `/api/images/${filename}` });
-    } catch (blobErr) {
-      console.warn("Netlify Blobs upload not ready, trying filesystem or inline data URL:", blobErr);
+    // 1. Try Netlify Blobs storage only when running on Netlify
+    if (isNetlifyBlobsAvailable()) {
+      try {
+        const store = getStore("product-images");
+        await store.set(filename, arrayBuffer, {
+          metadata: { contentType: file.type },
+        });
+        return NextResponse.json({ url: `/api/images/${filename}` });
+      } catch (blobErr) {
+        console.warn("Netlify Blobs upload failed, falling back:", blobErr);
+      }
     }
 
-    // 2. Try writing to public/uploads (local development or writable environments)
-    try {
-      const uploadsDir = path.join(process.cwd(), "public", "uploads");
-      await mkdir(uploadsDir, { recursive: true });
-      await writeFile(path.join(uploadsDir, filename), buffer);
-      return NextResponse.json({ url: `/uploads/${filename}` });
-    } catch (fsErr) {
-      console.warn("Filesystem write restricted, using inline data URL fallback:", fsErr);
+    // 2. Try writing to public/uploads when not on read-only Vercel serverless
+    if (!process.env.VERCEL) {
+      try {
+        const uploadsDir = path.join(process.cwd(), "public", "uploads");
+        await mkdir(uploadsDir, { recursive: true });
+        await writeFile(path.join(uploadsDir, filename), buffer);
+        return NextResponse.json({ url: `/uploads/${filename}` });
+      } catch (fsErr) {
+        console.warn("Filesystem write restricted, using inline data URL fallback:", fsErr);
+      }
     }
 
-    // 3. Ultra-resilient fallback: Base64 Data URL (guaranteed to render and save in all environments)
+    // 3. Fast inline Data URL fallback for read-only serverless (compressed on client)
     const base64DataUrl = `data:${file.type};base64,${buffer.toString("base64")}`;
     return NextResponse.json({ url: base64DataUrl });
   } catch (error) {

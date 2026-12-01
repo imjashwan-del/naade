@@ -7,6 +7,96 @@ import type { Product } from "@/db/schema";
 
 const SIZE_OPTIONS = ["XS", "S", "M", "L", "XL", "XXL"];
 
+const MAX_IMAGE_DIMENSION = 1200;
+
+/**
+ * Resize and compress raster images in the browser before upload so product
+ * payloads remain lightweight (<200KB) and save almost instantaneously.
+ */
+async function compressImageFile(file: File): Promise<File> {
+  if (
+    typeof window === "undefined" ||
+    file.type === "image/svg+xml" ||
+    file.type === "image/gif" ||
+    file.size <= 90 * 1024
+  ) {
+    return file;
+  }
+
+  return new Promise((resolve) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new window.Image();
+
+    img.onload = () => {
+      try {
+        let { width, height } = img;
+        if (width > MAX_IMAGE_DIMENSION || height > MAX_IMAGE_DIMENSION) {
+          if (width >= height) {
+            height = Math.round((height * MAX_IMAGE_DIMENSION) / width);
+            width = MAX_IMAGE_DIMENSION;
+          } else {
+            width = Math.round((width * MAX_IMAGE_DIMENSION) / height);
+            height = MAX_IMAGE_DIMENSION;
+          }
+        }
+
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          URL.revokeObjectURL(objectUrl);
+          resolve(file);
+          return;
+        }
+
+        ctx.drawImage(img, 0, 0, width, height);
+        const targetType =
+          file.type === "image/png" ? "image/webp" : "image/jpeg";
+
+        canvas.toBlob(
+          (blob) => {
+            URL.revokeObjectURL(objectUrl);
+            if (!blob || blob.size >= file.size) {
+              resolve(file);
+              return;
+            }
+            const ext = targetType === "image/webp" ? "webp" : "jpg";
+            const baseName = file.name.replace(/\.[^.]+$/, "") || "product";
+            resolve(new File([blob], `${baseName}.${ext}`, { type: targetType }));
+          },
+          targetType,
+          0.82,
+        );
+      } catch {
+        URL.revokeObjectURL(objectUrl);
+        resolve(file);
+      }
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(file);
+    };
+
+    img.src = objectUrl;
+  });
+}
+
+async function parseResponseSafely(res: Response) {
+  const text = await res.text();
+  try {
+    return text ? JSON.parse(text) : {};
+  } catch {
+    return {
+      error:
+        res.status === 413
+          ? "Image payload is too large. Try fewer or smaller images."
+          : text.slice(0, 140) || `Server error (${res.status})`,
+    };
+  }
+}
+
 export type ProductFormValues = {
   name: string;
   slug: string;
@@ -105,86 +195,134 @@ export function ProductForm({ product }: { product?: Product }) {
     );
   }
 
-  async function handleUpload(file: File) {
+  async function handleUpload(files: FileList | File[]) {
+    const fileArray = Array.from(files);
+    if (fileArray.length === 0) return;
+
     setUploading(true);
     setError(null);
-    const formData = new FormData();
-    formData.append("file", file);
-    const res = await fetch("/api/admin/upload", {
-      method: "POST",
-      body: formData,
-    });
-    const data = await res.json();
-    setUploading(false);
-    if (!res.ok) {
-      setError(data.error || "Upload failed");
-      return;
+
+    try {
+      const uploadedUrls: string[] = [];
+      for (const rawFile of fileArray) {
+        const optimizedFile = await compressImageFile(rawFile);
+        const formData = new FormData();
+        formData.append("file", optimizedFile);
+
+        const res = await fetch("/api/admin/upload", {
+          method: "POST",
+          body: formData,
+          signal: AbortSignal.timeout(25000),
+        });
+        const data = await parseResponseSafely(res);
+        if (!res.ok) {
+          throw new Error(data.error || "Upload failed");
+        }
+        if (data.url) {
+          uploadedUrls.push(data.url);
+        }
+      }
+
+      if (uploadedUrls.length > 0) {
+        setValues((prev) => {
+          const nextGallery = [...prev.galleryImages, ...uploadedUrls];
+          return {
+            ...prev,
+            mainImageUrl: prev.mainImageUrl || uploadedUrls[0],
+            galleryImages: nextGallery,
+            images: nextGallery,
+          };
+        });
+      }
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Upload failed. Please try again.";
+      setError(msg);
+    } finally {
+      setUploading(false);
     }
-    if (!values.mainImageUrl) {
-      set("mainImageUrl", data.url);
-    }
-    set("galleryImages", [...values.galleryImages, data.url]);
-    set("images", [...values.images, data.url]);
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (saving || uploading) return;
+
     setError(null);
     setSaving(true);
 
-    const finalName = values.name.trim() || "Contemporary Ikat Creation";
-    const finalSlug =
-      (values.slug.trim() || finalName)
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-|-$/g, "") || `naade-${Date.now().toString(36)}`;
-    const finalCode =
-      values.productCode.trim() || `NAADE-${Math.floor(1000 + Math.random() * 9000)}`;
-    const finalImage =
-      values.mainImageUrl.trim() || values.galleryImages[0] || "/images/hero.jpg";
-    const finalPrice = Number(values.price) || 0;
-    const finalSizes =
-      values.availableSizes.length > 0 ? values.availableSizes : ["S", "M", "L", "XL"];
+    try {
+      const finalName = values.name.trim() || "Contemporary Ikat Creation";
+      const finalSlug =
+        (values.slug.trim() || finalName)
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-|-$/g, "") || `naade-${Date.now().toString(36)}`;
+      const finalCode =
+        values.productCode.trim() ||
+        `NAADE-${Math.floor(1000 + Math.random() * 9000)}`;
+      const uniqueGallery = Array.from(
+        new Set(values.galleryImages.filter((u) => u && u.trim().length > 0)),
+      );
+      const finalImage =
+        values.mainImageUrl.trim() || uniqueGallery[0] || "/images/hero.jpg";
+      const finalPrice = Number(values.price) || 0;
+      const finalSizes =
+        values.availableSizes.length > 0
+          ? values.availableSizes
+          : ["S", "M", "L", "XL"];
 
-    const payload = {
-      ...values,
-      name: finalName,
-      slug: finalSlug,
-      productCode: finalCode,
-      mainImageUrl: finalImage,
-      price: finalPrice,
-      availableSizes: finalSizes,
-      inventoryQuantity: Number(values.inventoryQuantity) || 10,
-      sortOrder: Number(values.sortOrder) || 0,
-    };
+      // Omit duplicate `images` array in network payload; backend mirrors `galleryImages`
+      const payload = {
+        ...values,
+        name: finalName,
+        slug: finalSlug,
+        productCode: finalCode,
+        mainImageUrl: finalImage,
+        galleryImages: uniqueGallery,
+        images: [],
+        price: finalPrice,
+        availableSizes: finalSizes,
+        inventoryQuantity: Number(values.inventoryQuantity) || 10,
+        sortOrder: Number(values.sortOrder) || 0,
+      };
 
-    const endpoint = product
-      ? `/api/admin/products/${product.id}`
-      : "/api/admin/products";
-    const method = product ? "PUT" : "POST";
+      const endpoint = product
+        ? `/api/admin/products/${product.id}`
+        : "/api/admin/products";
+      const method = product ? "PUT" : "POST";
 
-    const res = await fetch(endpoint, {
-      method,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json();
-    setSaving(false);
+      const res = await fetch(endpoint, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(25000),
+      });
+      const data = await parseResponseSafely(res);
 
-    if (!res.ok) {
-      const fieldErrors = Object.entries(data.issues?.fieldErrors ?? {})
-        .flatMap(([field, messages]) =>
-          Array.isArray(messages)
-            ? messages.map((message: string) => `${field}: ${message}`)
-            : [],
-        )
-        .join(" ");
-      setError(fieldErrors || data.error || "Unable to save product");
-      return;
+      if (!res.ok) {
+        const fieldErrors = Object.entries(data.issues?.fieldErrors ?? {})
+          .flatMap(([field, messages]) =>
+            Array.isArray(messages)
+              ? messages.map((message: string) => `${field}: ${message}`)
+              : [],
+          )
+          .join(" ");
+        setError(fieldErrors || data.error || "Unable to save product");
+        return;
+      }
+
+      router.push("/admin/products");
+    } catch (err) {
+      const msg =
+        err instanceof Error && err.name === "TimeoutError"
+          ? "Request timed out while saving. Please try again with smaller images."
+          : err instanceof Error
+            ? err.message
+            : "Unable to save product. Please try again.";
+      setError(msg);
+    } finally {
+      setSaving(false);
     }
-
-    router.push("/admin/products");
-    router.refresh();
   }
 
   return (
@@ -305,16 +443,18 @@ export function ProductForm({ product }: { product?: Product }) {
               <button
                 type="button"
                 onClick={() => {
-                  set(
-                    "galleryImages",
-                    values.galleryImages.filter((_, idx) => idx !== i),
+                  const nextGallery = values.galleryImages.filter(
+                    (_, idx) => idx !== i,
                   );
-                  set(
-                    "images",
-                    values.images.filter((_, idx) => idx !== i),
-                  );
-                  if (values.mainImageUrl === img)
-                    set("mainImageUrl", values.galleryImages[0] ?? "");
+                  setValues((prev) => ({
+                    ...prev,
+                    galleryImages: nextGallery,
+                    images: nextGallery,
+                    mainImageUrl:
+                      prev.mainImageUrl === img
+                        ? nextGallery[0] ?? ""
+                        : prev.mainImageUrl,
+                  }));
                 }}
                 className="absolute right-0 top-0 bg-black/70 px-1 text-[10px] text-white"
               >
@@ -334,10 +474,11 @@ export function ProductForm({ product }: { product?: Product }) {
             ref={fileInputRef}
             type="file"
             accept="image/*"
+            multiple
             hidden
             onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) handleUpload(file);
+              const files = e.target.files;
+              if (files && files.length > 0) handleUpload(files);
               e.target.value = "";
             }}
           />
@@ -400,10 +541,16 @@ export function ProductForm({ product }: { product?: Product }) {
       <div className="flex gap-3">
         <button
           type="submit"
-          disabled={saving}
+          disabled={saving || uploading}
           className="bg-black px-6 py-3 text-xs font-semibold uppercase tracking-[0.12em] text-white disabled:opacity-50"
         >
-          {saving ? "Saving…" : product ? "Save Changes" : "Create Product"}
+          {saving
+            ? "Saving…"
+            : uploading
+              ? "Uploading Image…"
+              : product
+                ? "Save Changes"
+                : "Create Product"}
         </button>
       </div>
     </form>
