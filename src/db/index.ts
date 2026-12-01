@@ -11,7 +11,11 @@ const globalForDb = globalThis as typeof globalThis & {
 };
 
 function createDatabase() {
-  if (process.env.LOCAL_PGLITE === "1" || !process.env.DATABASE_URL) {
+  const useLocalPglite =
+    !process.env.DATABASE_URL ||
+    (process.env.LOCAL_PGLITE === "1" && !process.env.VERCEL);
+
+  if (useLocalPglite) {
     let dataDirectory = process.env.PGLITE_DATA_DIR;
     if (!dataDirectory) {
       if (process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.VERCEL) {

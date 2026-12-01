@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { writeFile, mkdir } from "fs/promises";
 import { randomUUID } from "node:crypto";
 import path from "path";
+import { put } from "@vercel/blob";
 import { getStore } from "@netlify/blobs";
 
 export const dynamic = "force-dynamic";
@@ -60,7 +61,21 @@ export async function POST(req: NextRequest) {
               : "jpg";
     const filename = `${randomUUID()}.${ext}`;
 
-    // 1. Try Netlify Blobs storage only when running on Netlify
+    // 1. Upload to Vercel Blob CDN when BLOB_READ_WRITE_TOKEN is configured
+    if (process.env.BLOB_READ_WRITE_TOKEN) {
+      try {
+        const blob = await put(`products/${filename}`, buffer, {
+          access: "public",
+          contentType: file.type,
+          addRandomSuffix: false,
+        });
+        return NextResponse.json({ url: blob.url });
+      } catch (vercelBlobErr) {
+        console.warn("Vercel Blob upload failed, falling back:", vercelBlobErr);
+      }
+    }
+
+    // 2. Try Netlify Blobs storage only when running on Netlify
     if (isNetlifyBlobsAvailable()) {
       try {
         const store = getStore("product-images");
@@ -73,7 +88,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 2. Try writing to public/uploads when not on read-only Vercel serverless
+    // 3. Try writing to public/uploads when not on read-only Vercel serverless
     if (!process.env.VERCEL) {
       try {
         const uploadsDir = path.join(process.cwd(), "public", "uploads");
@@ -85,7 +100,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 3. Fast inline Data URL fallback for read-only serverless (compressed on client)
+    // 4. Last-resort inline Data URL fallback
     const base64DataUrl = `data:${file.type};base64,${buffer.toString("base64")}`;
     return NextResponse.json({ url: base64DataUrl });
   } catch (error) {
