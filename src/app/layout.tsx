@@ -44,8 +44,13 @@ export const metadata: Metadata = {
     canonical: "https://naade.shop",
   },
   icons: {
-    icon: "/images/naade-logo.jpg",
-    apple: "/images/naade-logo.jpg",
+    icon: [
+      { url: "/images/naade-logo.jpg", type: "image/jpeg", sizes: "150x150" },
+    ],
+    shortcut: ["/images/naade-logo.jpg"],
+    apple: [
+      { url: "/images/naade-logo.jpg", type: "image/jpeg", sizes: "150x150" },
+    ],
   },
   openGraph: {
     type: "website",

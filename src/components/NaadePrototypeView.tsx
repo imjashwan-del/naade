@@ -424,7 +424,6 @@ export function NaadePrototypeView({ initialProducts }: { initialProducts?: any[
           <div>
             <div className="eyebrow">Pochampally Ikat Handloom Fashion</div>
             <h1>Wear the Legacy</h1>
-            <p className="sub">Handwoven Silk &amp; Cotton Sarees, Women Dresses &amp; Ikat Weaves.</p>
             <button
               className="btn"
               id="exp"

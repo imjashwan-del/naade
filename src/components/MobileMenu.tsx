@@ -101,25 +101,18 @@ export function MobileMenu({
       >
         {/* Header with Title and Close Button */}
         <div className="flex items-center justify-between border-b border-[#1c1815]/10 px-5 py-4 bg-[#f4ece0]">
-          <div className="flex items-center gap-3">
-            <img
-              src="/images/naade-logo.jpg"
-              alt="NAADE Logo"
-              className="h-9 w-9 rounded-full object-cover border border-[#1c1815]/15 shrink-0"
-            />
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-serif-display text-xl font-bold tracking-[0.14em]">
-                  NAADE
-                </span>
-                <span className="inline-block rounded bg-[#800020]/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-[#800020]">
-                  Options
-                </span>
-              </div>
-              <p className="font-serif text-[10px] tracking-[0.14em] text-[#1c1815]/60 uppercase">
-                Ikat Handloom Fashion
-              </p>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="font-serif-display text-xl font-bold tracking-[0.14em]">
+                NAADE
+              </span>
+              <span className="inline-block rounded bg-[#800020]/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-[#800020]">
+                Options
+              </span>
             </div>
+            <p className="font-serif text-[10px] tracking-[0.14em] text-[#1c1815]/60 uppercase">
+              Ikat Handloom Fashion
+            </p>
           </div>
 
           <button

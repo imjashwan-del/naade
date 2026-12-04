@@ -32,6 +32,47 @@ const EMPTY_FORM: FormState = {
 };
 
 const ACTIVE_ENQUIRY_KEY = "naade_active_enquiry_v1";
+const WHATSAPP_NUMBER = "918555909550";
+
+function buildWhatsAppEnquiryUrl(order: {
+  orderNumber: string;
+  customerName: string;
+  phone: string;
+  city: string;
+  state: string;
+  pincode: string;
+  total: number;
+  items?: Array<{
+    productName: string;
+    size?: string | null;
+    isMadeToMeasure?: boolean;
+    quantity: number;
+    price: number;
+  }>;
+}) {
+  const origin =
+    typeof window !== "undefined" ? window.location.origin : "https://naade.shop";
+  const lines = [
+    "Hello NAADE, I would like to enquire availability for my order:",
+    "",
+    `Order Ref: ${order.orderNumber}`,
+    `Customer: ${order.customerName}`,
+    `Phone: ${order.phone}`,
+    `Location: ${order.city}, ${order.state} - ${order.pincode}`,
+    "",
+    "Items:",
+    ...(order.items || []).map((it) => {
+      const spec = it.isMadeToMeasure
+        ? "Bespoke Measurement"
+        : it.size || "Free Size";
+      return `- ${it.productName} (${spec}) x${it.quantity} - INR ${(it.price * it.quantity).toLocaleString("en-IN")}`;
+    }),
+    "",
+    `Total: INR ${order.total.toLocaleString("en-IN")}`,
+    `Order Link: ${origin}/checkout?enquiry=${encodeURIComponent(order.orderNumber)}`,
+  ];
+  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(lines.join("\n"))}`;
+}
 
 type EnquiryOrderItem = {
   id?: number;
@@ -242,6 +283,19 @@ export default function CheckoutPage() {
           "",
           `/checkout?enquiry=${encodeURIComponent(data.orderNumber)}`,
         );
+        const redirectTarget =
+          data.whatsappUrl ||
+          buildWhatsAppEnquiryUrl({
+            orderNumber: data.orderNumber,
+            customerName: form.fullName.trim(),
+            phone: form.phone.trim(),
+            city: form.city.trim(),
+            state: form.state.trim(),
+            pincode: form.pincode.trim(),
+            total: data.total ?? total,
+            items: data.order?.items,
+          });
+        window.location.assign(redirectTarget);
       }
     } catch {
       setNotice("Network error sending availability enquiry. Please try again.");
@@ -747,8 +801,9 @@ export default function CheckoutPage() {
 
                   <p className="text-xs sm:text-sm opacity-80 leading-relaxed mb-5">
                     Every NAADE handloom saree and piece is woven in limited numbers.
-                    Submit your availability enquiry first — once our atelier confirms availability
-                    and approves your order, Razorpay payment will unlock right here.
+                    Clicking <strong>Enquire Availability</strong> saves your order reference and
+                    redirects you to our WhatsApp (<strong>+91 85559 09550</strong>) to confirm
+                    stock — once approved by our store, payment will unlock on this page.
                   </p>
 
                   <button
@@ -758,10 +813,10 @@ export default function CheckoutPage() {
                     className="w-full min-h-[54px] py-4 px-6 !text-white bg-[#2a1a12] hover:bg-black font-semibold text-xs sm:text-sm tracking-[0.14em] uppercase transition-all flex items-center justify-center gap-2.5 shadow-lg disabled:opacity-50 cursor-pointer"
                   >
                     {submittingEnquiry ? (
-                      <span>Sending Availability Enquiry…</span>
+                      <span>Redirecting to WhatsApp…</span>
                     ) : (
                       <>
-                        <span>Enquire Availability</span>
+                        <span>Enquire Availability on WhatsApp</span>
                         <span className="text-lg leading-none">&rarr;</span>
                       </>
                     )}
@@ -900,6 +955,14 @@ export default function CheckoutPage() {
                   )}
 
                   <div className="flex flex-wrap items-center justify-between gap-3 pt-2 text-xs">
+                    <a
+                      href={buildWhatsAppEnquiryUrl(enquiryOrder)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline font-semibold text-emerald-800 hover:text-emerald-950"
+                    >
+                      Open on WhatsApp (+91 85559 09550) &rarr;
+                    </a>
                     {isEnquiryPending && (
                       <button
                         type="button"

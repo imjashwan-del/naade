@@ -219,6 +219,29 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://naade.shop";
+  const whatsappNumber = "918555909550";
+  const enquiryLines = [
+    "Hello NAADE, I would like to enquire availability for my order:",
+    "",
+    `Order Ref: ${orderNumber}`,
+    `Customer: ${customer.fullName}`,
+    `Phone: ${customer.phone}`,
+    `Location: ${customer.city}, ${customer.state} - ${customer.pincode}`,
+    "",
+    "Items:",
+    ...resolvedItems.map((it) => {
+      const spec = it.isMadeToMeasure
+        ? "Bespoke Measurement"
+        : it.size || "Free Size";
+      return `- ${it.name} (${spec}) x${it.quantity} - INR ${(it.price * it.quantity).toLocaleString("en-IN")}`;
+    }),
+    "",
+    `Total: INR ${total.toLocaleString("en-IN")}`,
+    `Order Link: ${siteUrl}/checkout?enquiry=${encodeURIComponent(orderNumber)}`,
+  ];
+  const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(enquiryLines.join("\n"))}`;
+
   return NextResponse.json(
     {
       success: true,
@@ -226,6 +249,7 @@ export async function POST(req: NextRequest) {
       orderStatus: "ENQUIRY",
       paymentStatus: "PENDING",
       total,
+      whatsappUrl,
       order: {
         ...savedOrder,
         items: savedItems,
