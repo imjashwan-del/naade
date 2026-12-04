@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { orders, orderItems, products } from "@/db/schema";
 import { and, eq, sql } from "drizzle-orm";
@@ -200,6 +201,9 @@ export async function POST(req: NextRequest) {
               .where(eq(products.id, item.productId));
           }
         }
+
+        revalidatePath("/");
+        revalidatePath("/shop");
 
         // Trigger emails asynchronously
         Promise.allSettled([

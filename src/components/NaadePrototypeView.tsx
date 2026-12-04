@@ -611,7 +611,12 @@ export function NaadePrototypeView({ initialProducts }: { initialProducts?: any[
               {filteredProducts.length === 0 ? (
                 <div className="empty">No pieces match your search.</div>
               ) : (
-                filteredProducts.map((p) => (
+                filteredProducts.map((p) => {
+                  const isSoldOut =
+                    p.inventoryQuantity !== undefined &&
+                    p.inventoryQuantity !== null &&
+                    Number(p.inventoryQuantity) <= 0;
+                  return (
                   <div key={p.id} className="card">
                     <div className="tile" onClick={() => openPdp(p)}>
                       <div
@@ -620,6 +625,7 @@ export function NaadePrototypeView({ initialProducts }: { initialProducts?: any[
                           backgroundImage: `url(${p.mainImageUrl || prodUrls[p.id]?.h || "/images/product-jacket-001.jpg"})`,
                           backgroundSize: "cover",
                           backgroundPosition: "center",
+                          opacity: isSoldOut ? 0.65 : 1,
                         }}
                       />
                       <i
@@ -630,7 +636,16 @@ export function NaadePrototypeView({ initialProducts }: { initialProducts?: any[
                           backgroundPosition: "center",
                         }}
                       />
-                      {p.tag ? <span className="tag">{p.tag}</span> : null}
+                      {isSoldOut ? (
+                        <span
+                          className="tag"
+                          style={{ backgroundColor: "#2a1a12", color: "#ffffff" }}
+                        >
+                          SOLD OUT
+                        </span>
+                      ) : p.tag ? (
+                        <span className="tag">{p.tag}</span>
+                      ) : null}
                       {(() => {
                         const prodId = p.rawId || (parseInt(p.id.replace("p", "")) + 1);
                         const active = isWishlisted(prodId);
@@ -676,12 +691,18 @@ export function NaadePrototypeView({ initialProducts }: { initialProducts?: any[
                     )}
                     <button
                       className="add"
+                      disabled={isSoldOut}
+                      style={{
+                        opacity: isSoldOut ? 0.55 : 1,
+                        cursor: isSoldOut ? "not-allowed" : "pointer",
+                      }}
                       onClick={() => openPdp(p)}
                     >
-                      Add to bag
+                      {isSoldOut ? "Sold Out" : "Add to bag"}
                     </button>
                   </div>
-                ))
+                  );
+                })
               )}
             </div>
           </div>
@@ -948,7 +969,7 @@ export function NaadePrototypeView({ initialProducts }: { initialProducts?: any[
                           style={{ opacity: outOfStock ? 0.5 : 1 }}
                           onClick={() => handleAddToCart({ openDrawer: true, showToastMsg: true })}
                         >
-                          {outOfStock ? "Out of Stock" : "Add to Cart"}
+                          {outOfStock ? "Sold Out" : "Add to Cart"}
                         </button>
                         <button
                           className="btn"
@@ -957,7 +978,7 @@ export function NaadePrototypeView({ initialProducts }: { initialProducts?: any[
                           style={{ opacity: outOfStock ? 0.5 : 1 }}
                           onClick={handleBuyNow}
                         >
-                          Buy Now
+                          {outOfStock ? "Sold Out" : "Buy Now"}
                         </button>
                       </div>
                     </>

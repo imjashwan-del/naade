@@ -7,7 +7,7 @@ export function formatStockLabel(quantity?: number | null): string {
     return "";
   }
   const qty = Math.max(0, Math.round(Number(quantity)));
-  if (qty === 0) return "Out of stock";
+  if (qty === 0) return "Sold Out";
   if (qty === 1) return "Only 1 piece left";
   return `Only ${qty} pieces left`;
 }

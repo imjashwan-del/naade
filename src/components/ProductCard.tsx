@@ -11,6 +11,7 @@ import { useWishlist } from "@/lib/wishlist-context";
 export function ProductCard({ product }: { product: Product }) {
   const { isWishlisted, toggleWishlist } = useWishlist();
   const wishActive = isWishlisted(product.id);
+  const isSoldOut = Number(product.inventoryQuantity) <= 0;
 
   return (
     <div className="group relative block">
@@ -22,7 +23,9 @@ export function ProductCard({ product }: { product: Product }) {
             fill
             unoptimized={product.mainImageUrl?.startsWith("data:")}
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-            className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+            className={`object-cover transition-transform duration-700 ease-out group-hover:scale-105 ${
+              isSoldOut ? "opacity-65" : ""
+            }`}
           />
           {product.galleryImages?.[1] ? (
             <Image
@@ -35,7 +38,13 @@ export function ProductCard({ product }: { product: Product }) {
               className="object-cover opacity-0 transition-opacity duration-500 ease-out group-hover:opacity-100"
             />
           ) : null}
-          {product.isNewArrival ? (
+          {isSoldOut ? (
+            <div className="absolute left-3 top-3">
+              <span className="inline-block bg-[#2a1a12] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-white">
+                Sold Out
+              </span>
+            </div>
+          ) : product.isNewArrival ? (
             <div className="absolute left-3 top-3">
               <Badge>New</Badge>
             </div>

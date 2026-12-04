@@ -78,7 +78,12 @@ export async function POST(req: NextRequest) {
               ? body.availableSizes
               : ["S", "M", "L", "XL"],
           customMeasurementsEnabled: Boolean(body?.customMeasurementsEnabled),
-          inventoryQuantity: Number(body?.inventoryQuantity) || 10,
+          inventoryQuantity:
+            body?.inventoryQuantity !== undefined &&
+            body?.inventoryQuantity !== null &&
+            !Number.isNaN(Number(body.inventoryQuantity))
+              ? Math.max(0, Number(body.inventoryQuantity))
+              : 10,
           isActive: body?.isActive !== false,
           isFeatured: Boolean(body?.isFeatured),
           isNewArrival: body?.isNewArrival !== false,

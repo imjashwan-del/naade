@@ -525,7 +525,7 @@ export default function CheckoutPage() {
                   className="mt-3 w-full border border-[var(--ink)] py-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ink)] hover:bg-[var(--ink)] hover:text-white transition-colors disabled:opacity-40 cursor-pointer"
                 >
                   {outOfStock
-                    ? "Out of Stock"
+                    ? "Sold Out"
                     : justAdded
                       ? "✓ Added to Bag"
                       : "+ Add to Bag"}

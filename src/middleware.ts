@@ -146,6 +146,6 @@ export const config = {
      * - _next/image (image optimization files)
      * - favicon.ico, icon.svg, robots.txt, sitemap.xml
      */
-    "/((?!_next/static|_next/image|favicon.ico|icon.svg|icon|apple-icon|robots.txt|sitemap.xml).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icon.svg|icon.png|apple-icon.png|icon|apple-icon|robots.txt|sitemap.xml).*)",
   ],
 };

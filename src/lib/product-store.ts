@@ -85,7 +85,12 @@ export async function saveCatalogProduct(newProduct: Partial<Product>): Promise<
         ? newProduct.availableSizes
         : ["S", "M", "L", "XL"],
     customMeasurementsEnabled: Boolean(newProduct.customMeasurementsEnabled),
-    inventoryQuantity: Number(newProduct.inventoryQuantity) || 10,
+    inventoryQuantity:
+      newProduct.inventoryQuantity !== undefined &&
+      newProduct.inventoryQuantity !== null &&
+      !Number.isNaN(Number(newProduct.inventoryQuantity))
+        ? Math.max(0, Number(newProduct.inventoryQuantity))
+        : 10,
     isActive: newProduct.isActive !== false,
     isFeatured: Boolean(newProduct.isFeatured),
     isNewArrival: newProduct.isNewArrival !== false,

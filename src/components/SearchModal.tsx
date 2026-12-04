@@ -159,6 +159,11 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
                     <span className="font-medium text-[var(--color-charcoal)] text-sm">
                       {formatPrice(product.price)}
                     </span>
+                    {Number(product.inventoryQuantity) <= 0 ? (
+                      <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--color-maroon)]">
+                        Sold Out
+                      </p>
+                    ) : null}
                   </div>
                 </Link>
               ))}

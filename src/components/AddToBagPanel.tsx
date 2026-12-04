@@ -269,7 +269,7 @@ export function AddToBagPanel({ product }: { product: ProductForCart }) {
           variant="outline"
           className="flex-1"
         >
-          {outOfStock ? "Out of Stock" : `Add to Bag — ${formatPrice(product.price * quantity)}`}
+          {outOfStock ? "Sold Out" : `Add to Bag — ${formatPrice(product.price * quantity)}`}
         </Button>
         <Button
           type="button"
@@ -277,7 +277,7 @@ export function AddToBagPanel({ product }: { product: ProductForCart }) {
           disabled={outOfStock}
           className="flex-1"
         >
-          Buy Now
+          {outOfStock ? "Sold Out" : "Buy Now"}
         </Button>
       </div>
     </div>
