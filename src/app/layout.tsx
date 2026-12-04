@@ -24,41 +24,42 @@ export const metadata: Metadata = {
     process.env.NEXT_PUBLIC_SITE_URL || "https://naade.shop",
   ),
   title: {
-    default: "NAADE | Wear the Legacy — Contemporary Pochampally Ikat",
+    default: "NAADE | Wear the Legacy — Pochampally Ikat Handloom Fashion",
     template: "%s | NAADE",
   },
   description:
-    "NAADE is premium contemporary menswear crafted from authentic Pochampally Ikat, handwoven in Telangana, India.",
+    "NAADE is premium Pochampally Ikat handloom fashion — featuring handwoven Silk Sarees, Cotton Sarees, Cotton Blend Sarees, and Women Dresses from Telangana, India.",
   keywords: [
     "NAADE",
     "NAADE handloom",
     "NAADE shop",
     "NAADE Ikat",
-    "NAADE menswear",
-    "Pochampally Ikat",
-    "Handloom menswear India",
+    "Ikat handloom fashion",
+    "Pochampally Ikat silk sarees",
+    "Pochampally cotton sarees",
+    "Ikat women dresses",
     "naade.shop",
   ],
   alternates: {
     canonical: "https://naade.shop",
   },
   icons: {
-    icon: "/icon.svg",
-    apple: "/apple-icon",
+    icon: "/images/naade-logo.jpg",
+    apple: "/images/naade-logo.jpg",
   },
   openGraph: {
     type: "website",
     siteName: "NAADE",
     title: "NAADE — Wear the Legacy",
     description:
-      "Contemporary menswear crafted from handwoven Pochampally Ikat.",
+      "Pochampally Ikat handloom fashion — Silk Sarees, Cotton Sarees, Cotton Blend Sarees & Women Dresses.",
     url: "https://naade.shop",
     images: [
       {
-        url: "/images/hero.jpg",
-        width: 1200,
-        height: 630,
-        alt: "NAADE Contemporary Ikat Menswear",
+        url: "/images/naade-logo.jpg",
+        width: 512,
+        height: 512,
+        alt: "NAADE Pochampally Ikat Handloom Fashion",
       },
     ],
   },
@@ -66,8 +67,8 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "NAADE — Wear the Legacy",
     description:
-      "Contemporary menswear crafted from handwoven Pochampally Ikat.",
-    images: ["/images/hero.jpg"],
+      "Pochampally Ikat handloom fashion — Silk Sarees, Cotton Sarees, Cotton Blend Sarees & Women Dresses.",
+    images: ["/images/naade-logo.jpg"],
   },
 };
 
@@ -88,9 +89,9 @@ export default async function RootLayout({
         name: "NAADE",
         alternateName: ["NAADE Handlooms", "NAADE Shop", "NAADE Ikat"],
         url: siteUrl,
-        logo: `${siteUrl}/images/heritage/ikat-motif.png`,
+        logo: `${siteUrl}/images/naade-logo.jpg`,
         description:
-          "NAADE is premium contemporary menswear crafted from authentic Pochampally Ikat, handwoven in Telangana, India.",
+          "NAADE is Pochampally Ikat handloom fashion — Silk Sarees, Cotton Sarees, Cotton Blend Sarees, and Women Dresses handwoven in Telangana, India.",
         sameAs: ["https://www.instagram.com/naade_handloom"],
       },
       {

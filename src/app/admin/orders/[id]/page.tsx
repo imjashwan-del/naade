@@ -187,6 +187,72 @@ export default function AdminOrderDetailPage({
         </p>
       ) : null}
 
+      {/* Availability Enquiry Approval Panel */}
+      {(order.orderStatus === "ENQUIRY" ||
+        order.orderStatus === "APPROVED" ||
+        order.orderStatus === "UNAVAILABLE") &&
+        order.paymentStatus !== "PAID" && (
+          <div
+            className={`mt-6 border p-5 ${
+              order.orderStatus === "APPROVED"
+                ? "border-emerald-300 bg-emerald-50/70"
+                : order.orderStatus === "UNAVAILABLE"
+                  ? "border-red-300 bg-red-50/70"
+                  : "border-amber-300 bg-amber-50/70"
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <p className="font-serif-display text-base font-semibold text-[var(--color-charcoal)]">
+                  {order.orderStatus === "ENQUIRY"
+                    ? "Availability Enquiry — Waiting for Approval"
+                    : order.orderStatus === "APPROVED"
+                      ? "Availability Approved — Payment Unlocked for Customer"
+                      : "Marked Unavailable — Payment Blocked"}
+                </p>
+                <p className="mt-1 text-xs text-black/65">
+                  {order.orderStatus === "ENQUIRY"
+                    ? "Confirm loom/inventory availability and tick Approve so the customer can proceed to payment."
+                    : order.orderStatus === "APPROVED"
+                      ? "Customer can now complete Razorpay payment on their checkout page."
+                      : "Customer has been informed the items are unavailable."}
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <label className="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-700 text-white text-xs font-bold uppercase tracking-wider cursor-pointer hover:bg-emerald-800 transition-colors">
+                  <input
+                    type="checkbox"
+                    checked={order.orderStatus === "APPROVED"}
+                    disabled={saving}
+                    onChange={(e) =>
+                      updateStatus(
+                        "orderStatus",
+                        e.target.checked ? "APPROVED" : "ENQUIRY",
+                      )
+                    }
+                    className="h-4 w-4 accent-white cursor-pointer"
+                  />
+                  <span>
+                    {order.orderStatus === "APPROVED"
+                      ? "✓ Order Approved for Payment"
+                      : "Tick to Approve Order"}
+                  </span>
+                </label>
+                {order.orderStatus !== "UNAVAILABLE" && (
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => updateStatus("orderStatus", "UNAVAILABLE")}
+                    className="px-3.5 py-2.5 border border-red-300 bg-white text-red-700 text-xs font-semibold uppercase tracking-wider hover:bg-red-50 disabled:opacity-50"
+                  >
+                    Mark Unavailable
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
       {/* Shiprocket Fulfillment Panel */}
       <div className="mt-6 border border-indigo-200 bg-indigo-50/60 p-5">
         <div className="flex flex-wrap items-center justify-between gap-4">

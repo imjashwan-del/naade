@@ -5,9 +5,9 @@ import { getSiteContent } from "@/lib/site-content-db";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Our Story — NAADE Pochampally Handlooms",
+  title: "Our Story — NAADE Pochampally Ikat Handloom Fashion",
   description:
-    "The story of NAADE and the weavers of Pochampally, Telangana. 1990s handloom heritage preserved as contemporary menswear.",
+    "The story of NAADE and the weavers of Pochampally, Telangana. Heritage Pochampally Ikat handloom sarees, women dresses, and contemporary weaves.",
 };
 
 export default async function StoryPage() {
@@ -35,7 +35,7 @@ export default async function StoryPage() {
 
         <p className="mx-auto mt-6 max-w-2xl font-serif text-[16px] leading-relaxed text-[var(--color-charcoal)]/85 sm:text-[17px]">
           {content.subtitle ||
-            "The intersection of ancient mathematical resist-dyeing and contemporary Indian menswear."}
+            "The intersection of ancient mathematical resist-dyeing and contemporary Pochampally Ikat handloom fashion."}
         </p>
       </section>
 
@@ -114,10 +114,10 @@ export default async function StoryPage() {
           </div>
           <div className="border border-[var(--color-line)] bg-[var(--color-parchment)] p-6 shadow-2xs">
             <h3 className="font-serif-display text-sm font-semibold uppercase tracking-[0.12em] text-[var(--color-oxblood)]">
-              Tailored Longevity
+              Handloom Longevity
             </h3>
             <p className="mt-2 font-serif text-xs leading-relaxed text-[var(--color-charcoal)]/75">
-              Menswear cut for enduring fit, modern utility, and timeless handloom prestige.
+              Ikat Silk Sarees, Cotton Sarees, and Women Dresses woven for timeless heritage prestige.
             </p>
           </div>
         </div>

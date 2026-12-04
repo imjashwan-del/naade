@@ -19,9 +19,11 @@ interface MobileMenuProps {
 
 const DEFAULT_LINKS: NavLink[] = [
   { href: "/", label: "Home", icon: "🏛️" },
-  { href: "/shop", label: "The Collection (All Pieces)", icon: "✨" },
-  { href: "/shop?category=jacket", label: "Pochampally Ikat Jackets", icon: "🧥" },
-  { href: "/shop?category=shirt", label: "Handcrafted Ikat Shirts", icon: "👔" },
+  { href: "/shop", label: "All Ikat Handloom Fashion", icon: "✨" },
+  { href: "/shop?category=Silk%20Sarees", label: "Silk Sarees", icon: "🪷" },
+  { href: "/shop?category=Cotton%20Sarees", label: "Cotton Sarees", icon: "🧶" },
+  { href: "/shop?category=Cotton%20Blend%20Sarees", label: "Cotton Blend Sarees", icon: "🪡" },
+  { href: "/shop?category=Women%20Dresses", label: "Women Dresses", icon: "👗" },
   { href: "/shop?filter=new", label: "New Arrivals", icon: "🌟" },
   { href: "/made-to-measure", label: "Custom Order (Made to Measure)", icon: "✂️" },
   { href: "/story", label: "Our Story & Heritage", icon: "📜" },
@@ -99,18 +101,25 @@ export function MobileMenu({
       >
         {/* Header with Title and Close Button */}
         <div className="flex items-center justify-between border-b border-[#1c1815]/10 px-5 py-4 bg-[#f4ece0]">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-serif-display text-xl font-bold tracking-[0.14em]">
-                NAADE
-              </span>
-              <span className="inline-block rounded bg-[#800020]/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-[#800020]">
-                Options
-              </span>
+          <div className="flex items-center gap-3">
+            <img
+              src="/images/naade-logo.jpg"
+              alt="NAADE Logo"
+              className="h-9 w-9 rounded-full object-cover border border-[#1c1815]/15 shrink-0"
+            />
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-serif-display text-xl font-bold tracking-[0.14em]">
+                  NAADE
+                </span>
+                <span className="inline-block rounded bg-[#800020]/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-[#800020]">
+                  Options
+                </span>
+              </div>
+              <p className="font-serif text-[10px] tracking-[0.14em] text-[#1c1815]/60 uppercase">
+                Ikat Handloom Fashion
+              </p>
             </div>
-            <p className="font-serif text-[10px] tracking-[0.14em] text-[#1c1815]/60 uppercase">
-              Pochampally Ikat &bull; Handloom
-            </p>
           </div>
 
           <button
@@ -138,7 +147,7 @@ export function MobileMenu({
             </svg>
             <input
               type="search"
-              placeholder="Search Ikat Jackets, Shirts..."
+              placeholder="Search Silk Sarees, Cotton Sarees, Dresses..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               className="w-full rounded-md border border-[#1c1815]/20 bg-white py-2 pl-9 pr-14 text-xs text-[#1c1815] placeholder-[#1c1815]/40 focus:border-[#800020] focus:outline-none"

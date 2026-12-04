@@ -14,7 +14,44 @@ export default function AdminOrdersPage() {
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [pushingId, setPushingId] = useState<number | null>(null);
+  const [updatingStatusId, setUpdatingStatusId] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+
+  async function handleUpdateEnquiryApproval(
+    order: OrderWithItems,
+    nextStatus: "APPROVED" | "UNAVAILABLE" | "ENQUIRY",
+  ) {
+    setUpdatingStatusId(order.id);
+    setMessage(null);
+    try {
+      const res = await fetch(`/api/admin/orders/${order.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderStatus: nextStatus }),
+      });
+      if (res.ok) {
+        setOrders((prev) =>
+          prev.map((o) =>
+            o.id === order.id ? { ...o, orderStatus: nextStatus } : o,
+          ),
+        );
+        setMessage(
+          nextStatus === "APPROVED"
+            ? `Order ${order.orderNumber} approved! Customer can now complete payment.`
+            : nextStatus === "UNAVAILABLE"
+              ? `Order ${order.orderNumber} marked as unavailable.`
+              : `Order ${order.orderNumber} set back to Enquiry pending approval.`,
+        );
+      } else {
+        const data = await res.json().catch(() => null);
+        alert(data?.error || "Unable to update order status.");
+      }
+    } catch {
+      alert("Network error updating order approval.");
+    } finally {
+      setUpdatingStatusId(null);
+    }
+  }
 
   async function handleQuickReady(order: OrderWithItems) {
     const ok = window.confirm(
@@ -258,8 +295,22 @@ export default function AdminOrdersPage() {
                       </span>
                     </td>
                     <td className="py-3.5 pr-4">
-                      <span className="text-xs text-[var(--color-charcoal)]/80">
-                        {order.orderStatus}
+                      <span
+                        className={`inline-block px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider border ${
+                          order.orderStatus === "ENQUIRY"
+                            ? "bg-amber-50 text-amber-800 border-amber-300"
+                            : order.orderStatus === "APPROVED"
+                              ? "bg-emerald-50 text-emerald-800 border-emerald-300"
+                              : order.orderStatus === "UNAVAILABLE" || order.orderStatus === "CANCELLED"
+                                ? "bg-red-50 text-red-700 border-red-300"
+                                : "bg-neutral-100 text-[var(--color-charcoal)]/80 border-black/15"
+                        }`}
+                      >
+                        {order.orderStatus === "ENQUIRY"
+                          ? "⏳ Enquiry · Pending"
+                          : order.orderStatus === "APPROVED"
+                            ? "✓ Approved · Pay Ready"
+                            : order.orderStatus}
                       </span>
                     </td>
                     <td className="py-3.5 pr-4 text-xs text-[var(--color-charcoal)]/60 whitespace-nowrap">
@@ -267,7 +318,55 @@ export default function AdminOrdersPage() {
                     </td>
                     <td className="py-3.5 px-4 text-right whitespace-nowrap">
                       <div className="flex items-center justify-end gap-2.5">
-                        {order.orderStatus !== "READY" &&
+                        {order.orderStatus === "ENQUIRY" && (
+                          <>
+                            <button
+                              type="button"
+                              disabled={updatingStatusId === order.id}
+                              onClick={() => handleUpdateEnquiryApproval(order, "APPROVED")}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider bg-emerald-700 text-white hover:bg-emerald-800 transition-colors shadow-2xs disabled:opacity-50 cursor-pointer"
+                              title="Tick to approve availability so customer can pay"
+                            >
+                              <input
+                                type="checkbox"
+                                readOnly
+                                checked={false}
+                                className="pointer-events-none accent-white h-3 w-3"
+                              />
+                              <span>{updatingStatusId === order.id ? "Saving…" : "Approve ✓"}</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={updatingStatusId === order.id}
+                              onClick={() => handleUpdateEnquiryApproval(order, "UNAVAILABLE")}
+                              className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider border border-red-300 text-red-700 hover:bg-red-50 transition-colors disabled:opacity-50 cursor-pointer"
+                              title="Mark items unavailable"
+                            >
+                              Unavailable
+                            </button>
+                          </>
+                        )}
+                        {order.orderStatus === "APPROVED" && order.paymentStatus !== "PAID" && (
+                          <button
+                            type="button"
+                            disabled={updatingStatusId === order.id}
+                            onClick={() => handleUpdateEnquiryApproval(order, "ENQUIRY")}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-900 border border-emerald-400 hover:bg-emerald-200 transition-colors disabled:opacity-50 cursor-pointer"
+                            title="Approved for payment (click to revert to pending enquiry)"
+                          >
+                            <input
+                              type="checkbox"
+                              readOnly
+                              checked={true}
+                              className="pointer-events-none accent-emerald-700 h-3 w-3"
+                            />
+                            <span>Approved</span>
+                          </button>
+                        )}
+                        {order.orderStatus !== "ENQUIRY" &&
+                          order.orderStatus !== "APPROVED" &&
+                          order.orderStatus !== "UNAVAILABLE" &&
+                          order.orderStatus !== "READY" &&
                           order.orderStatus !== "SHIPPED" &&
                           order.orderStatus !== "DELIVERED" && (
                             <button

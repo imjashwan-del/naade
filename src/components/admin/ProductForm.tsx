@@ -4,8 +4,9 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import type { Product } from "@/db/schema";
+import { STORE_CATEGORY_OPTIONS, DEFAULT_CATEGORY, isSareeCategory } from "@/lib/categories";
 
-const SIZE_OPTIONS = ["XS", "S", "M", "L", "XL", "XXL"];
+const SIZE_OPTIONS = ["Free Size", "XS", "S", "M", "L", "XL", "XXL"];
 
 const MAX_IMAGE_DIMENSION = 1200;
 
@@ -125,7 +126,7 @@ function toFormValues(product?: Product): ProductFormValues {
     return {
       name: "",
       slug: "",
-      category: "jacket",
+      category: DEFAULT_CATEGORY,
       description: "",
       price: 0,
       productCode: "",
@@ -136,9 +137,9 @@ function toFormValues(product?: Product): ProductFormValues {
       mainImageUrl: "",
       galleryImages: [],
       images: [],
-      availableSizes: ["S", "M", "L", "XL"],
+      availableSizes: ["Free Size"],
       customMeasurementsEnabled: false,
-      inventoryQuantity: 0,
+      inventoryQuantity: 10,
       isActive: true,
       isFeatured: false,
       isNewArrival: false,
@@ -269,7 +270,9 @@ export function ProductForm({ product }: { product?: Product }) {
       const finalSizes =
         values.availableSizes.length > 0
           ? values.availableSizes
-          : ["S", "M", "L", "XL"];
+          : isSareeCategory(values.category)
+            ? ["Free Size"]
+            : ["S", "M", "L", "XL"];
 
       // Omit duplicate `images` array in network payload; backend mirrors `galleryImages`
       const payload = {
@@ -353,15 +356,57 @@ export function ProductForm({ product }: { product?: Product }) {
           hint="Auto-generated from name if left empty"
         />
         <div>
-          <FieldLabel>Category</FieldLabel>
+          <FieldLabel>Category / Collection Tag</FieldLabel>
           <select
             value={values.category}
-            onChange={(e) => set("category", e.target.value)}
-            className="w-full border border-black/20 px-3 py-2.5 text-sm outline-none"
+            onChange={(e) => {
+              const nextCat = e.target.value;
+              setValues((prev) => ({
+                ...prev,
+                category: nextCat,
+                availableSizes:
+                  !product && isSareeCategory(nextCat)
+                    ? ["Free Size"]
+                    : !product && !isSareeCategory(nextCat)
+                      ? ["S", "M", "L", "XL"]
+                      : prev.availableSizes,
+              }));
+            }}
+            className="w-full border border-black/20 px-3 py-2.5 text-sm outline-none bg-white"
           >
-            <option value="jacket">Jacket</option>
-            <option value="shirt">Shirt</option>
+            {STORE_CATEGORY_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
           </select>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {STORE_CATEGORY_OPTIONS.slice(0, 4).map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => {
+                  setValues((prev) => ({
+                    ...prev,
+                    category: opt.value,
+                    availableSizes:
+                      !product && isSareeCategory(opt.value)
+                        ? ["Free Size"]
+                        : !product && !isSareeCategory(opt.value)
+                          ? ["S", "M", "L", "XL"]
+                          : prev.availableSizes,
+                  }));
+                }}
+                className={`px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider border transition-colors ${
+                  values.category === opt.value
+                    ? "bg-black text-white border-black"
+                    : "border-black/20 text-black/65 hover:border-black"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </div>
         <TextField
           label="Product Code"

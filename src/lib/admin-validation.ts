@@ -6,7 +6,7 @@ export const productInputSchema = z.object({
     const cleaned = (v || "").trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, "");
     return cleaned && cleaned.length >= 2 ? cleaned : `naade-${Date.now().toString(36)}`;
   }),
-  category: z.string().optional().transform((v) => v?.trim() || "jacket"),
+  category: z.string().optional().transform((v) => v?.trim() || "Silk Sarees"),
   description: z.string().optional().transform((v) => v?.trim() || "Authentic handwoven Pochampally Ikat creation."),
   price: z.union([z.number(), z.string()]).optional().transform((v) => {
     if (typeof v === "string") {
@@ -26,7 +26,7 @@ export const productInputSchema = z.object({
   galleryImages: z.array(z.string()).optional().default([]),
   images: z.array(z.string()).optional().default([]),
   productVideoUrl: z.string().optional().nullable().default(null),
-  availableSizes: z.array(z.string()).optional().transform((v) => (v && v.length > 0 ? v : ["S", "M", "L", "XL"])),
+  availableSizes: z.array(z.string()).optional().transform((v) => (v && v.length > 0 ? v : ["Free Size"])),
   customMeasurementsEnabled: z.boolean().optional().default(false),
   inventoryQuantity: z.union([z.number(), z.string()]).optional().transform((v) => {
     const num = Number(v);
@@ -44,6 +44,9 @@ export const productInputSchema = z.object({
 export type ProductInput = z.infer<typeof productInputSchema>;
 
 export const orderStatusValues = [
+  "ENQUIRY",
+  "APPROVED",
+  "UNAVAILABLE",
   "PENDING",
   "CONFIRMED",
   "IN PRODUCTION",

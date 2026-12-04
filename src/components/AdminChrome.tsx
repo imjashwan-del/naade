@@ -28,9 +28,14 @@ export function AdminChrome({ children }: { children: ReactNode }) {
           <div className="flex items-center gap-8">
             <Link
               href="/admin"
-              className="font-serif-display text-lg tracking-[0.06em]"
+              className="font-serif-display text-lg tracking-[0.06em] inline-flex items-center gap-2.5"
             >
-              NAADE Admin
+              <img
+                src="/images/naade-logo.jpg"
+                alt="NAADE Logo"
+                className="h-7 w-7 rounded-full object-cover border border-black/15"
+              />
+              <span>NAADE Admin</span>
             </Link>
             <nav className="flex gap-6">
               <Link

@@ -64,9 +64,14 @@ export function Navbar({ content }: { content?: SiteContentValues }) {
             </svg>
           </button>
 
-          {/* Center Brand Wordmark */}
-          <Link href="/" className="logo">
-            NAADE
+          {/* Center Brand Wordmark with Instagram Emblem */}
+          <Link href="/" className="logo inline-flex items-center justify-center gap-2.5">
+            <img
+              src="/images/naade-logo.jpg"
+              alt="NAADE Logo"
+              className="h-8 w-8 rounded-full object-cover border border-[var(--line,#e5dccb)] shadow-2xs shrink-0"
+            />
+            <span>NAADE</span>
           </Link>
 
           {/* Right Action Icons: Search, Wishlist, Bag, and 3-Dots Options Menu */}

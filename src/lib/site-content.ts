@@ -164,7 +164,7 @@ export const SITE_CONTENT_PAGES = [
         key: "heroDescription",
         label: "Hero description",
         type: "textarea",
-        defaultValue: "Modern menswear crafted from Pochampally Ikat.",
+        defaultValue: "Pochampally Ikat handloom fashion — Silk Sarees, Cotton Sarees & Women Dresses.",
       },
       {
         key: "heroJacketsButton",
@@ -325,7 +325,7 @@ export const SITE_CONTENT_PAGES = [
         key: "copy",
         label: "Description",
         type: "textarea",
-        defaultValue: "Contemporary menswear woven from Pochampally Ikat.",
+        defaultValue: "Pochampally Ikat handloom fashion — Silk Sarees, Cotton Sarees, Cotton Blend Sarees & Women Dresses.",
       },
       {
         key: "tabAll",
@@ -638,7 +638,7 @@ export const SITE_CONTENT_PAGES = [
     fields: [
       { key: "eyebrow", label: "Eyebrow", type: "text", defaultValue: "HERITAGE & CRAFT ARCHIVE" },
       { key: "title", label: "Page title", type: "text", defaultValue: "Rooted in Pochampally" },
-      { key: "subtitle", label: "Subtitle", type: "textarea", defaultValue: "The intersection of ancient mathematical resist-dyeing and contemporary Indian menswear." },
+      { key: "subtitle", label: "Subtitle", type: "textarea", defaultValue: "The intersection of ancient mathematical resist-dyeing and contemporary Ikat handloom fashion." },
       { key: "p1", label: "Paragraph 1", type: "textarea", defaultValue: "In Pochampally, Telangana, cloth is not simply woven; it is calculated, tie-dyed in bundles, and aligned down to the millimeter before a single shuttle moves across the loom." },
       { key: "quote", label: "Featured quote", type: "textarea", defaultValue: "The beauty of handwoven Ikat lies in its slight human irregularities — proof that every thread was placed by deliberate human touch." },
       { key: "p2", label: "Paragraph 2", type: "textarea", defaultValue: "NAADE was founded to translate this extraordinary GI-tagged handloom craft into modern, wearable silhouettes." },

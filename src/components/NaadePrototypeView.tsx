@@ -7,6 +7,11 @@ import { useCart } from "@/lib/cart-context";
 import { useWishlist } from "@/lib/wishlist-context";
 import { useToast } from "@/lib/toast-context";
 import { formatStockLabel } from "@/lib/format";
+import {
+  STORE_FILTER_TAGS,
+  formatCategoryLabel,
+  matchesCategoryTag,
+} from "@/lib/categories";
 
 export interface ProductItem {
   id: string;
@@ -14,6 +19,10 @@ export interface ProductItem {
   name: string;
   price: number;
   cats: string[];
+  rawCategory?: string | null;
+  isFeatured?: boolean;
+  isNewArrival?: boolean;
+  availableSizes?: string[];
   tag: string;
   ord: number;
   slug?: string;
@@ -35,20 +44,17 @@ const PRODUCT_FALLBACK_IMAGES = [
 ];
 
 const DEFAULT_PRODUCTS: ProductItem[] = [
-  { id: "p0", s: 0, name: "Pochampally Ikat Jacket", price: 6499, cats: ["Ikat Jackets", "New Arrivals"], tag: "New Arrival", ord: 8, slug: "naade-jacket-001", mainImageUrl: "/images/product-jacket-001.jpg", inventoryQuantity: 25 },
-  { id: "p1", s: 1, name: "Heritage Ikat Jacket", price: 7299, cats: ["Heritage Collection", "Ikat Jackets"], tag: "Best Seller", ord: 7, slug: "naade-jacket-002", mainImageUrl: "/images/product-jacket-002.jpg", inventoryQuantity: 20 },
-  { id: "p2", s: 2, name: "Classic Mandarin Jacket", price: 5499, cats: ["Classic Jackets"], tag: "", ord: 6, slug: "naade-jacket-003", mainImageUrl: "/images/product-jacket-001.jpg", inventoryQuantity: 18 },
-  { id: "p3", s: 3, name: "Indigo Ikat Bandi", price: 4999, cats: ["Ikat Jackets", "Classic Jackets"], tag: "", ord: 5, slug: "naade-jacket-004", mainImageUrl: "/images/product-jacket-002.jpg", inventoryQuantity: 15 },
-  { id: "p4", s: 4, name: "Gold Border Heritage Jacket", price: 8199, cats: ["Heritage Collection"], tag: "Best Seller", ord: 4, slug: "naade-jacket-005", mainImageUrl: "/images/product-jacket-001.jpg", inventoryQuantity: 12 },
-  { id: "p5", s: 5, name: "Madder Ikat Overshirt", price: 4599, cats: ["New Arrivals", "Ikat Jackets"], tag: "New Arrival", ord: 3, slug: "naade-jacket-006", mainImageUrl: "/images/product-shirt-001.jpg", inventoryQuantity: 16 },
-  { id: "p6", s: 6, name: "Ivory Classic Jacket", price: 5199, cats: ["Classic Jackets", "New Arrivals"], tag: "New Arrival", ord: 2, slug: "naade-jacket-007", mainImageUrl: "/images/product-shirt-002.jpg", inventoryQuantity: 14 },
-  { id: "p7", s: 7, name: "Loom Heritage Bandhgala", price: 9499, cats: ["Heritage Collection"], tag: "", ord: 1, slug: "naade-jacket-008", mainImageUrl: "/images/product-jacket-002.jpg", inventoryQuantity: 10 },
+  { id: "p0", s: 0, name: "Pochampally Silk Ikat Saree", price: 8499, cats: ["Silk Sarees", "New Arrivals"], rawCategory: "Silk Sarees", isNewArrival: true, availableSizes: ["Free Size"], tag: "New Arrival", ord: 8, slug: "naade-jacket-001", mainImageUrl: "/images/product-jacket-001.jpg", inventoryQuantity: 25 },
+  { id: "p1", s: 1, name: "Heritage Cotton Ikat Saree", price: 6299, cats: ["Cotton Sarees", "Heritage Collection"], rawCategory: "Cotton Sarees", isFeatured: true, availableSizes: ["Free Size"], tag: "Best Seller", ord: 7, slug: "naade-jacket-002", mainImageUrl: "/images/product-jacket-002.jpg", inventoryQuantity: 20 },
+  { id: "p2", s: 2, name: "Pochampally Cotton Blend Saree", price: 5499, cats: ["Cotton Blend Sarees"], rawCategory: "Cotton Blend Sarees", availableSizes: ["Free Size"], tag: "", ord: 6, slug: "naade-jacket-003", mainImageUrl: "/images/product-jacket-001.jpg", inventoryQuantity: 18 },
+  { id: "p3", s: 3, name: "Handwoven Ikat Women Dress", price: 4999, cats: ["Women Dresses"], rawCategory: "Women Dresses", availableSizes: ["S", "M", "L", "XL"], tag: "", ord: 5, slug: "naade-jacket-004", mainImageUrl: "/images/product-jacket-002.jpg", inventoryQuantity: 15 },
 ];
 
 export function formatCatalogProducts(catalog: any[]): ProductItem[] {
   if (!catalog || !catalog.length) return DEFAULT_PRODUCTS;
   return catalog.map((p, idx) => {
-    const cats = [p.category || "Ikat Jackets"];
+    const label = formatCategoryLabel(p.category);
+    const cats = [label];
     if (p.isNewArrival) cats.push("New Arrivals");
     if (p.isFeatured) cats.push("Heritage Collection");
     const tag = p.isNewArrival ? "New Arrival" : (p.isFeatured ? "Best Seller" : "");
@@ -59,6 +65,13 @@ export function formatCatalogProducts(catalog: any[]): ProductItem[] {
       name: p.name,
       price: Number(p.price) || 0,
       cats,
+      rawCategory: p.category || "Silk Sarees",
+      isFeatured: Boolean(p.isFeatured),
+      isNewArrival: Boolean(p.isNewArrival),
+      availableSizes:
+        Array.isArray(p.availableSizes) && p.availableSizes.length > 0
+          ? p.availableSizes
+          : ["Free Size"],
       tag,
       ord: 1000 - idx,
       slug: p.slug,
@@ -77,7 +90,7 @@ export function formatCatalogProducts(catalog: any[]): ProductItem[] {
   });
 }
 
-const CATS = ["Ikat Jackets", "Classic Jackets", "Heritage Collection", "New Arrivals"];
+const CATS = STORE_FILTER_TAGS.filter((t) => t !== "All");
 
 const PAL = [
   ["#5a1a1f", "#f1e6d0", "#c9a95b", "#2b1210"],
@@ -200,8 +213,18 @@ export function NaadePrototypeView({ initialProducts }: { initialProducts?: any[
   const [prodUrls, setProdUrls] = useState<Record<string, { h: string; sw: string }>>({});
   const [rootsBg, setRootsBg] = useState<string>("");
 
-  // Client-side fetch to keep product list synced with admin additions
+  // Sync URL query params (?category=..., ?filter=new, ?q=...) and fresh catalog
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const catParam = params.get("category");
+      const filterParam = params.get("filter");
+      const qParam = params.get("q");
+      if (catParam) setFlt(formatCategoryLabel(catParam));
+      else if (filterParam === "new") setFlt("New Arrivals");
+      if (qParam) setQry(qParam);
+    }
+
     fetch("/api/products")
       .then((res) => res.json())
       .then((data) => {
@@ -272,8 +295,21 @@ export function NaadePrototypeView({ initialProducts }: { initialProducts?: any[
 
   // Filter and sort products
   const filteredProducts = productsList.filter((p) => {
-    const matchCat = flt === "All" || p.cats.includes(flt);
-    const matchQuery = p.name.toLowerCase().includes(qry.toLowerCase());
+    const matchCat = matchesCategoryTag(
+      {
+        category: p.rawCategory || p.cats[0],
+        isNewArrival: p.isNewArrival,
+        isFeatured: p.isFeatured,
+        name: p.name,
+        clothName: p.clothName,
+      },
+      flt,
+    );
+    const matchQuery =
+      !qry.trim() ||
+      p.name.toLowerCase().includes(qry.toLowerCase()) ||
+      (p.rawCategory || "").toLowerCase().includes(qry.toLowerCase()) ||
+      (p.clothName || "").toLowerCase().includes(qry.toLowerCase());
     return matchCat && matchQuery;
   }).sort((a, b) => {
     if (srt === "l") return a.price - b.price;
@@ -284,7 +320,7 @@ export function NaadePrototypeView({ initialProducts }: { initialProducts?: any[
   // Open Product Modal
   const openPdp = (product: ProductItem) => {
     setActivePdp(product);
-    setPdpSize("M");
+    setPdpSize(product.availableSizes?.[0] || "Free Size");
     setPdpQty(1);
     setCustomEnabled(false);
     setMeasurements({ m1: "", m2: "", m3: "" });
@@ -386,9 +422,9 @@ export function NaadePrototypeView({ initialProducts }: { initialProducts?: any[
         {/* 1. HERO SHOWCASE WITH AUTO-ROTATING CATALOGUE SLIDESHOW */}
         <div className="wrap hero">
           <div>
-            <div className="eyebrow">Pochampally Ikat</div>
+            <div className="eyebrow">Pochampally Ikat Handloom Fashion</div>
             <h1>Wear the Legacy</h1>
-            <p className="sub">Handwoven. Timeless. Yours.</p>
+            <p className="sub">Handwoven Silk &amp; Cotton Sarees, Women Dresses &amp; Ikat Weaves.</p>
             <button
               className="btn"
               id="exp"
@@ -620,7 +656,19 @@ export function NaadePrototypeView({ initialProducts }: { initialProducts?: any[
                         );
                       })()}
                     </div>
-                    <h4>{p.name}</h4>
+                    <div
+                      style={{
+                        fontSize: "10px",
+                        letterSpacing: "0.14em",
+                        textTransform: "uppercase",
+                        color: "var(--gold)",
+                        marginTop: "10px",
+                        fontWeight: 600,
+                      }}
+                    >
+                      {formatCategoryLabel(p.rawCategory || p.cats[0])}
+                    </div>
+                    <h4 style={{ marginTop: "4px" }}>{p.name}</h4>
                     <div className="pr">{inr(p.price)}</div>
                     {p.inventoryQuantity !== undefined && (
                       <div className="stock-note">
@@ -779,7 +827,9 @@ export function NaadePrototypeView({ initialProducts }: { initialProducts?: any[
               </div>
 
               <div>
-                <div className="eyebrow">Pochampally Ikat</div>
+                <div className="eyebrow">
+                  {formatCategoryLabel(activePdp.rawCategory || activePdp.cats[0])}
+                </div>
                 <h2>{activePdp.name}</h2>
                 <div style={{ color: "var(--gold)", fontSize: "20px", marginBottom: "4px" }}>
                   {inr(activePdp.price)}
@@ -807,9 +857,12 @@ export function NaadePrototypeView({ initialProducts }: { initialProducts?: any[
                   </p>
                 )}
 
-                <div className="lab">Size</div>
+                <div className="lab">Size / Drape Option</div>
                 <div className="sizes">
-                  {["S", "M", "L", "XL"].map((s) => (
+                  {(activePdp.availableSizes && activePdp.availableSizes.length > 0
+                    ? activePdp.availableSizes
+                    : ["Free Size"]
+                  ).map((s) => (
                     <button
                       key={s}
                       className={`sz ${pdpSize === s && !customEnabled ? "on" : ""}`}
