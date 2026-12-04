@@ -22,6 +22,53 @@ async function hasValidSession(req: NextRequest) {
   }
 }
 
+const NOINDEX_PREFIXES = [
+  "/admin",
+  "/api",
+  "/cart",
+  "/checkout",
+  "/order-confirmation",
+  "/order-status",
+  "/track-order",
+  "/uploads",
+];
+
+const BLOCKED_DIRECTORY_EXACT = new Set([
+  "/images",
+  "/images/",
+  "/uploads",
+  "/uploads/",
+  "/api",
+  "/api/",
+  "/docs",
+  "/docs/",
+  "/scripts",
+  "/scripts/",
+  "/src",
+  "/src/",
+  "/drizzle",
+  "/drizzle/",
+  "/supabase",
+  "/supabase/",
+]);
+
+const BLOCKED_SENSITIVE_PREFIXES = [
+  "/.env",
+  "/.git",
+  "/.vercel",
+  "/docs/",
+  "/scripts/",
+  "/src/",
+  "/drizzle/",
+  "/supabase/",
+];
+
+function shouldNoIndex(pathname: string) {
+  return NOINDEX_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}
+
 export async function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   const host =
@@ -40,7 +87,22 @@ export async function middleware(req: NextRequest) {
     return NextResponse.redirect(redirectUrl, { status: 308 });
   }
 
-  // 2. Admin Authentication Guards
+  // 2. Block bare directory listings & hidden/internal repo directory probes
+  const lowerPath = pathname.toLowerCase();
+  if (
+    BLOCKED_DIRECTORY_EXACT.has(lowerPath) ||
+    BLOCKED_SENSITIVE_PREFIXES.some((prefix) => lowerPath.startsWith(prefix))
+  ) {
+    return new NextResponse("Not Found", {
+      status: 404,
+      headers: {
+        "X-Robots-Tag": "noindex, nofollow, noarchive",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  }
+
+  // 3. Admin Authentication Guards
   const isAdminPage =
     pathname.startsWith("/admin") && pathname !== "/admin/login";
   const isAdminApi =
@@ -51,14 +113,29 @@ export async function middleware(req: NextRequest) {
     const authed = await hasValidSession(req);
     if (!authed) {
       if (isAdminApi) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        return NextResponse.json(
+          { error: "Unauthorized" },
+          {
+            status: 401,
+            headers: {
+              "X-Robots-Tag": "noindex, nofollow, noarchive",
+              "Cache-Control": "no-store",
+            },
+          },
+        );
       }
       const loginUrl = new URL("/admin/login", req.url);
-      return NextResponse.redirect(loginUrl);
+      const res = NextResponse.redirect(loginUrl);
+      res.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+      return res;
     }
   }
 
-  return NextResponse.next();
+  const response = NextResponse.next();
+  if (shouldNoIndex(pathname)) {
+    response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+  }
+  return response;
 }
 
 export const config = {
