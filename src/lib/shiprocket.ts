@@ -111,12 +111,178 @@ export interface ShiprocketOrderResult {
   status_code: number;
   onboarding_completed_now_print_invoice?: boolean;
   awb_code?: string;
-  courier_company_id?: string;
+  courier_company_id?: string | number;
   courier_name?: string;
+  selected_rate?: number;
+  is_surface?: boolean;
+  awb_warning?: string;
+}
+
+export interface ShiprocketCourierQuote {
+  courier_company_id: number;
+  courier_name: string;
+  is_surface?: boolean;
+  mode?: number;
+  rate: number;
+  freight_charge?: number;
+  blocked?: number;
+  etd?: string;
 }
 
 /**
- * Creates an adhoc shipment in Shiprocket when the admin marks an order "Ready"
+ * Look up the registered pickup pincode for the configured pickup location.
+ */
+async function getPickupPostcode(
+  token: string,
+  pickupLocation: string,
+): Promise<string> {
+  try {
+    const res = await fetch(
+      "https://apiv2.shiprocket.in/v1/external/settings/company/pickup",
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    if (res.ok) {
+      const data = await res.json();
+      const addrs = (data?.data?.shipping_address || []) as Array<{
+        pickup_location?: string;
+        pin_code?: string | number;
+        status?: number;
+      }>;
+      const matched =
+        addrs.find(
+          (a) =>
+            (a.pickup_location || "").trim().toLowerCase() ===
+            pickupLocation.trim().toLowerCase(),
+        ) || addrs.find((a) => Number(a.status) === 1);
+      if (matched?.pin_code) {
+        return String(matched.pin_code).replace(/\D/g, "").slice(0, 6);
+      }
+    }
+  } catch {
+    // Fallback below
+  }
+  return "508210"; // stitching home default pincode
+}
+
+/**
+ * Queries Shiprocket serviceability and chooses the lowest-rate Surface courier.
+ */
+export async function selectCheapestSurfaceCourier(params: {
+  token: string;
+  pickupLocation: string;
+  deliveryPostcode: string;
+  weight: number;
+  orderId?: number | string;
+  cod?: boolean;
+}): Promise<{
+  courier: ShiprocketCourierQuote;
+  isSurface: boolean;
+  surfaceCount: number;
+} | null> {
+  const pickupPostcode = await getPickupPostcode(
+    params.token,
+    params.pickupLocation,
+  );
+  const qs = new URLSearchParams({
+    pickup_postcode: pickupPostcode,
+    delivery_postcode: params.deliveryPostcode,
+    weight: String(Math.max(0.1, params.weight || 0.6)),
+    cod: params.cod ? "1" : "0",
+  });
+  if (params.orderId) {
+    qs.set("order_id", String(params.orderId));
+  }
+
+  const res = await fetch(
+    `https://apiv2.shiprocket.in/v1/external/courier/serviceability/?${qs}`,
+    {
+      headers: { Authorization: `Bearer ${params.token}` },
+    },
+  );
+  if (!res.ok) return null;
+
+  const json = await res.json();
+  const rawList = (json?.data?.available_courier_companies ||
+    []) as ShiprocketCourierQuote[];
+  const eligible = rawList.filter(
+    (c) =>
+      (!c.blocked || Number(c.blocked) === 0) &&
+      typeof Number(c.rate) === "number" &&
+      !Number.isNaN(Number(c.rate)) &&
+      Number(c.rate) > 0,
+  );
+  if (eligible.length === 0) return null;
+
+  const isSurfaceCourier = (c: ShiprocketCourierQuote) =>
+    c.is_surface === true ||
+    Number(c.mode) === 0 ||
+    String(c.courier_name || "").toLowerCase().includes("surface");
+
+  const surfaceCouriers = eligible
+    .filter(isSurfaceCourier)
+    .sort((a, b) => Number(a.rate) - Number(b.rate));
+
+  if (surfaceCouriers.length > 0) {
+    return {
+      courier: surfaceCouriers[0],
+      isSurface: true,
+      surfaceCount: surfaceCouriers.length,
+    };
+  }
+
+  const fallbackSorted = [...eligible].sort(
+    (a, b) => Number(a.rate) - Number(b.rate),
+  );
+  return {
+    courier: fallbackSorted[0],
+    isSurface: false,
+    surfaceCount: 0,
+  };
+}
+
+async function assignShiprocketAwb(
+  token: string,
+  shipmentId: number | string,
+  courierId: number,
+): Promise<{
+  awb_code?: string;
+  courier_company_id?: number | string;
+  courier_name?: string;
+  warning?: string;
+}> {
+  const res = await fetch(
+    "https://apiv2.shiprocket.in/v1/external/courier/assign/awb",
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        shipment_id: shipmentId,
+        courier_id: courierId,
+      }),
+    },
+  );
+  const data = await res.json().catch(() => null);
+  const awbData = data?.response?.data;
+  if (res.ok && awbData?.awb_code) {
+    return {
+      awb_code: String(awbData.awb_code),
+      courier_company_id: awbData.courier_company_id ?? courierId,
+      courier_name: awbData.courier_name,
+    };
+  }
+  return {
+    warning:
+      data?.message ||
+      data?.response?.data?.awb_assign_error ||
+      `AWB assignment returned status ${res.status}`,
+  };
+}
+
+/**
+ * Creates an adhoc shipment in Shiprocket and assigns the cheapest Surface courier when available.
  */
 export async function createShiprocketOrder(
   params: CreateShiprocketOrderParams
@@ -148,6 +314,9 @@ export async function createShiprocketOrder(
 
   const pickupLocation =
     process.env.SHIPROCKET_PICKUP_LOCATION || DEFAULT_SHIPROCKET_PICKUP_LOCATION;
+  const deliveryPincode =
+    params.pincode.replace(/\D/g, "").slice(0, 6) || "508210";
+  const packageWeight = params.packageDetails?.weight || 0.6;
 
   const payload = {
     order_id: params.orderNumber,
@@ -160,7 +329,7 @@ export async function createShiprocketOrder(
     billing_address: params.address,
     billing_address_2: "",
     billing_city: params.city,
-    billing_pincode: params.pincode.replace(/\D/g, "").slice(0, 6) || "501505",
+    billing_pincode: deliveryPincode,
     billing_state: params.state,
     billing_country: "India",
     billing_email: params.email || "orders@naade.shop",
@@ -176,7 +345,7 @@ export async function createShiprocketOrder(
     length: params.packageDetails?.length || 15,
     breadth: params.packageDetails?.breadth || 12,
     height: params.packageDetails?.height || 4,
-    weight: params.packageDetails?.weight || 0.6, // 600g standard jacket/shirt package
+    weight: packageWeight,
   };
 
   const res = await fetch("https://apiv2.shiprocket.in/v1/external/orders/create/adhoc", {
@@ -194,5 +363,44 @@ export async function createShiprocketOrder(
   }
 
   const result = (await res.json()) as ShiprocketOrderResult;
+
+  // Automatically pick the least-priced Surface courier and assign AWB if serviceable
+  if (result?.shipment_id) {
+    try {
+      const quote = await selectCheapestSurfaceCourier({
+        token,
+        pickupLocation,
+        deliveryPostcode: deliveryPincode,
+        weight: packageWeight,
+        orderId: result.order_id,
+        cod: false,
+      });
+
+      if (quote?.courier) {
+        result.courier_company_id = quote.courier.courier_company_id;
+        result.courier_name = quote.courier.courier_name;
+        result.selected_rate = quote.courier.rate;
+        result.is_surface = quote.isSurface;
+
+        if (!result.awb_code) {
+          const awbResult = await assignShiprocketAwb(
+            token,
+            result.shipment_id,
+            quote.courier.courier_company_id,
+          );
+          if (awbResult.awb_code) {
+            result.awb_code = awbResult.awb_code;
+            result.courier_name = awbResult.courier_name || result.courier_name;
+          } else if (awbResult.warning) {
+            result.awb_warning = awbResult.warning;
+          }
+        }
+      }
+    } catch (surfaceErr) {
+      result.awb_warning =
+        surfaceErr instanceof Error ? surfaceErr.message : "Surface courier lookup skipped";
+    }
+  }
+
   return result;
 }

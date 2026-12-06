@@ -77,13 +77,16 @@ export async function POST(
       result.awb_code || result.shipment_id || result.order_id
     );
     const trackingUrl = `https://shiprocket.co/tracking/${trackingNumber}`;
+    const trackingCarrier = result.courier_name
+      ? `Shiprocket - ${result.courier_name}`
+      : "Shiprocket";
 
     // Update database order status to READY and save tracking
     const [updatedOrder] = await db
       .update(orders)
       .set({
         orderStatus: "READY",
-        trackingCarrier: "Shiprocket",
+        trackingCarrier,
         trackingNumber,
         trackingUrl,
         updatedAt: new Date(),
@@ -103,9 +106,18 @@ export async function POST(
       );
     }
 
+    const courierNote = result.courier_name
+      ? ` Courier: ${result.courier_name}${result.selected_rate ? ` (₹${result.selected_rate})` : ""}.`
+      : "";
+    const awbNote = result.awb_code
+      ? ` AWB: ${result.awb_code}.`
+      : result.awb_warning
+        ? ` Note: ${result.awb_warning}.`
+        : "";
+
     return NextResponse.json({
       success: true,
-      message: `Order pushed to Shiprocket! Shipment ID: ${result.shipment_id}`,
+      message: `Order pushed to Shiprocket! Shipment ID: ${result.shipment_id}.${courierNote}${awbNote}`,
       shiprocket: result,
       order: updatedOrder,
     });

@@ -34,7 +34,10 @@ export default function AdminOrdersPage() {
 
       const data = await res.json();
       if (res.ok) {
-        setMessage(`Order ${order.orderNumber} is READY and sent to Shiprocket!`);
+        setMessage(
+          data?.message ||
+            `Order ${order.orderNumber} is READY and sent to Shiprocket!`,
+        );
         loadOrders();
       } else {
         alert(data?.error || "Failed to push to Shiprocket.");
