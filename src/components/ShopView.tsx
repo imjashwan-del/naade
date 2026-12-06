@@ -22,10 +22,8 @@ export async function ShopView({
 
   const tabs = [
     { label: content.tabAll || "All Pieces", category: undefined, filter: undefined },
-    { label: "Silk Sarees", category: "Silk Sarees" },
-    { label: "Cotton Sarees", category: "Cotton Sarees" },
-    { label: "Cotton Blend Sarees", category: "Cotton Blend Sarees" },
-    { label: "Women Dresses", category: "Women Dresses" },
+    { label: content.tabJackets || "Jackets", category: "jacket" },
+    { label: content.tabShirts || "Shirts", category: "shirt" },
     { label: content.tabNew || "New Arrivals", filter: "new" },
   ];
 

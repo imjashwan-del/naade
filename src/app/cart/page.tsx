@@ -29,7 +29,7 @@ export default function CartPage() {
           Your bag is empty
         </h1>
         <p className="mt-3 max-w-sm text-sm text-[var(--color-charcoal)]/60">
-          Discover Pochampally Ikat handloom fashion — Silk Sarees, Cotton Sarees &amp; Women Dresses.
+          Discover contemporary menswear woven from Pochampally Ikat.
         </p>
         <div className="mt-8">
           <LinkButton href="/shop">Continue Shopping</LinkButton>

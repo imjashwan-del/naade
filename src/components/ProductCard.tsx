@@ -4,7 +4,6 @@ import Image from "next/image";
 import Link from "next/link";
 import type { Product } from "@/db/schema";
 import { formatPrice, formatStockLabel } from "@/lib/format";
-import { formatCategoryLabel } from "@/lib/categories";
 import { Badge } from "./Badge";
 import { useWishlist } from "@/lib/wishlist-context";
 
@@ -79,8 +78,8 @@ export function ProductCard({ product }: { product: Product }) {
           <h3 className="text-[13px] font-medium uppercase tracking-[0.03em] text-[var(--color-charcoal)] hover:underline">
             {product.name}
           </h3>
-          <p className="mt-1 text-[12px] text-[var(--color-charcoal)]/55">
-            {formatCategoryLabel(product.category)}
+          <p className="mt-1 text-[12px] capitalize text-[var(--color-charcoal)]/55">
+            {product.category}
           </p>
         </Link>
         <p className="whitespace-nowrap text-[13px] font-medium text-[var(--color-charcoal)]">

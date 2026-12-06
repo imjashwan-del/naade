@@ -88,7 +88,7 @@ export function CartDrawer() {
                 Your bag is empty
               </p>
               <p className="mt-2 text-xs text-[var(--color-charcoal)]/60">
-                Discover Pochampally Ikat handloom fashion — sarees, dresses &amp; artisan weaves.
+                Discover contemporary menswear cut from handwoven Pochampally Ikat.
               </p>
               <button
                 type="button"

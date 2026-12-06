@@ -98,7 +98,7 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search Silk Sarees, Cotton Sarees, Women Dresses, Ikat..."
+            placeholder="Search Jackets, Shirts, Pochampally Ikat cloth..."
             className="w-full bg-transparent text-base text-[var(--color-charcoal)] placeholder:text-[var(--color-charcoal)]/40 focus:outline-none"
           />
           <button

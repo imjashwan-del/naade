@@ -1,6 +1,5 @@
 import type { Product } from "@/db/schema";
 import { getAllCatalogProducts } from "./product-store";
-import { matchesCategoryTag } from "./categories";
 
 export type ProductFilters = {
   category?: string;
@@ -14,7 +13,9 @@ export async function getActiveProducts(filters: ProductFilters = {}): Promise<P
   let result = all.filter((p) => p.isActive);
 
   if (filters.category) {
-    result = result.filter((p) => matchesCategoryTag(p, filters.category!));
+    result = result.filter(
+      (p) => p.category?.toLowerCase() === filters.category?.toLowerCase(),
+    );
   }
   if (filters.isNewArrival) {
     result = result.filter((p) => p.isNewArrival);

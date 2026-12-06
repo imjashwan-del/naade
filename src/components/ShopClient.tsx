@@ -6,13 +6,8 @@ import Link from "next/link";
 import { formatPrice, formatStockLabel } from "@/lib/format";
 import { useCart } from "@/lib/cart-context";
 import type { Product } from "@/db/schema";
-import {
-  STORE_FILTER_TAGS,
-  formatCategoryLabel,
-  matchesCategoryTag,
-} from "@/lib/categories";
 
-type CategoryFilter = (typeof STORE_FILTER_TAGS)[number];
+type CategoryFilter = "All" | "Ikat Jackets" | "Classic Jackets" | "Heritage Collection" | "New Arrivals";
 
 interface ShopClientProps {
   initialProducts: Product[];
@@ -61,8 +56,23 @@ export function ShopClient({ initialProducts }: ShopClientProps) {
   const filteredProducts = useMemo(() => {
     return initialProducts.filter((product) => {
       // Category filter
-      if (!matchesCategoryTag(product, selectedCategory)) {
-        return false;
+      if (selectedCategory !== "All") {
+        if (selectedCategory === "New Arrivals") {
+          if (!product.isNewArrival) return false;
+        } else if (selectedCategory === "Heritage Collection") {
+          const match =
+            product.category?.toLowerCase().includes("heritage") ||
+            product.name.toLowerCase().includes("heritage") ||
+            product.weaveType?.toLowerCase().includes("double");
+          if (!match && !product.isFeatured) return false;
+        } else if (selectedCategory === "Classic Jackets") {
+          const match =
+            product.category?.toLowerCase().includes("jacket") &&
+            !product.name.toLowerCase().includes("heritage");
+          if (!match) return false;
+        } else if (selectedCategory === "Ikat Jackets") {
+          if (product.category?.toLowerCase() !== "jacket") return false;
+        }
       }
 
       // Search query
@@ -163,13 +173,13 @@ export function ShopClient({ initialProducts }: ShopClientProps) {
       <section className="pt-12 pb-8 border-b border-[var(--line)]">
         <div className="wrap">
           <div className="max-w-2xl">
-            <span className="eyebrow block mb-2">Pochampally Ikat Handloom Fashion</span>
+            <span className="eyebrow block mb-2">Authentic Pochampally Handloom</span>
             <h1 className="text-4xl sm:text-5xl lg:text-6xl tracking-tight leading-[1.08] mb-4 font-serif-display">
               The NAADE Collection
             </h1>
             <p className="sub text-lg opacity-85 max-w-xl">
-              Authentic handwoven Silk Sarees, Cotton Sarees, Cotton Blend Sarees, and Women Dresses.
-              Crafted on Pochampally pit looms in Telangana.
+              Contemporary silhouettes sculpted from heirloom Pochampally Ikat cloth.
+              Hand-dyed, handwoven on pit looms in Telangana, and tailored to order.
             </p>
           </div>
 
@@ -177,27 +187,27 @@ export function ShopClient({ initialProducts }: ShopClientProps) {
           <div className="cols mt-8">
             {[
               {
-                title: "Silk Sarees",
-                sub: "Lustrous Double Ikat",
-                filter: "Silk Sarees" as CategoryFilter,
+                title: "Ikat Jackets",
+                sub: "Tailored Menswear",
+                filter: "Ikat Jackets" as CategoryFilter,
                 bg: "linear-gradient(145deg, #5a1a1f, #2b1210)",
               },
               {
-                title: "Cotton Sarees",
-                sub: "Breathable Heritage Weaves",
-                filter: "Cotton Sarees" as CategoryFilter,
+                title: "Classic Jackets",
+                sub: "Heritage Cuts",
+                filter: "Classic Jackets" as CategoryFilter,
                 bg: "linear-gradient(145deg, #2c3e57, #17202e)",
               },
               {
-                title: "Cotton Blend Sarees",
-                sub: "Everyday Handloom Grace",
-                filter: "Cotton Blend Sarees" as CategoryFilter,
+                title: "Heritage Weaves",
+                sub: "Double Ikat Masterpieces",
+                filter: "Heritage Collection" as CategoryFilter,
                 bg: "linear-gradient(145deg, #3b2418, #1d110b)",
               },
               {
-                title: "Women Dresses",
-                sub: "Contemporary Silhouettes",
-                filter: "Women Dresses" as CategoryFilter,
+                title: "New Arrivals",
+                sub: "Fresh from the Loom",
+                filter: "New Arrivals" as CategoryFilter,
                 bg: "linear-gradient(145deg, #27493f, #142721)",
               },
             ].map((col, idx) => (
@@ -232,7 +242,15 @@ export function ShopClient({ initialProducts }: ShopClientProps) {
 
             {/* Chips for Category Filters */}
             <div className="chips items-center">
-              {STORE_FILTER_TAGS.map((cat) => (
+              {(
+                [
+                  "All",
+                  "Ikat Jackets",
+                  "Classic Jackets",
+                  "Heritage Collection",
+                  "New Arrivals",
+                ] as CategoryFilter[]
+              ).map((cat) => (
                 <button
                   key={cat}
                   type="button"
@@ -250,7 +268,7 @@ export function ShopClient({ initialProducts }: ShopClientProps) {
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search Silk Sarees, Cotton Sarees, Dresses…"
+                placeholder="Search weave, colour, jacket…"
                 className="bg-transparent border-0 border-b border-[var(--line)] py-1.5 text-xs text-[var(--ink)] placeholder:opacity-50 outline-none w-48 sm:w-60 focus:border-[var(--ink)]"
               />
 
@@ -365,7 +383,7 @@ export function ShopClient({ initialProducts }: ShopClientProps) {
                       {/* Info & Title */}
                       <div className="mt-3.5">
                         <div className="flex items-center justify-between text-[11px] tracking-[0.14em] uppercase text-[var(--gold)]">
-                          <span>{formatCategoryLabel(p.category)}</span>
+                          <span>{p.category}</span>
                           {p.productCode && <span>#{p.productCode}</span>}
                         </div>
                         <h4 className="font-serif-display text-xl text-[var(--ink)] mt-1 group-hover:underline decoration-[var(--line)]">

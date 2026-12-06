@@ -3,7 +3,6 @@ import { getProductBySlug } from "@/lib/products";
 import { ProductGallery } from "@/components/ProductGallery";
 import { AddToBagPanel } from "@/components/AddToBagPanel";
 import { formatPrice, formatStockLabel } from "@/lib/format";
-import { formatCategoryLabel } from "@/lib/categories";
 import { Badge } from "@/components/Badge";
 
 export const dynamic = "force-dynamic";
@@ -43,8 +42,8 @@ export default async function ProductPage({
           <h1 className="mt-3 font-serif-display text-[clamp(1.8rem,3.5vw,2.5rem)] leading-tight text-[var(--color-charcoal)]">
             {product.name}
           </h1>
-          <p className="mt-2 text-sm text-[var(--color-charcoal)]/55">
-            {formatCategoryLabel(product.category)}
+          <p className="mt-2 text-sm capitalize text-[var(--color-charcoal)]/55">
+            {product.category}
           </p>
           <p className="mt-4 text-xl font-medium text-[var(--color-charcoal)]">
             {formatPrice(product.price)}

@@ -9,7 +9,7 @@ export function Footer({ content }: { content?: SiteContentValues }) {
           <div>
             <div className="logo">NAADE</div>
             <p style={{ marginTop: "10px", opacity: 0.7, maxWidth: "260px" }}>
-              Pochampally Ikat handloom fashion — Silk Sarees, Cotton Sarees &amp; Women Dresses, handwoven in Telangana.
+              Contemporary Pochampally Ikat clothing, handwoven in Telangana.
             </p>
           </div>
           <div>

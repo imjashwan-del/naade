@@ -5,9 +5,9 @@ import type { Metadata } from "next";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "NAADE — Shop Ikat Handloom Fashion",
+  title: "NAADE — Shop the Collection",
   description:
-    "Explore authentic handwoven Pochampally Ikat Silk Sarees, Cotton Sarees, Cotton Blend Sarees, and Women Dresses.",
+    "Explore authentic handwoven Pochampally Ikat jackets, bandis, and bandhgalas.",
 };
 
 export default async function ShopPage() {
