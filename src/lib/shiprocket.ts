@@ -5,7 +5,8 @@
 
 const DEFAULT_SHIPROCKET_EMAIL = process.env.SHIPROCKET_EMAIL || "";
 const DEFAULT_SHIPROCKET_PASSWORD = process.env.SHIPROCKET_PASSWORD || "";
-const DEFAULT_SHIPROCKET_PICKUP_LOCATION = process.env.SHIPROCKET_PICKUP_LOCATION || "hostel";
+const DEFAULT_SHIPROCKET_PICKUP_LOCATION =
+  process.env.SHIPROCKET_PICKUP_LOCATION || "stitching home";
 
 export interface ShiprocketCredentials {
   email?: string;
