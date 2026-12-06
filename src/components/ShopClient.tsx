@@ -7,7 +7,7 @@ import { formatPrice, formatStockLabel } from "@/lib/format";
 import { useCart } from "@/lib/cart-context";
 import type { Product } from "@/db/schema";
 
-type CategoryFilter = "All" | "Ikat Jackets" | "Classic Jackets" | "Heritage Collection" | "New Arrivals";
+type CategoryFilter = "All" | "Ikat Shirts" | "Classic Shirts" | "Heritage Collection" | "New Arrivals";
 
 interface ShopClientProps {
   initialProducts: Product[];
@@ -65,13 +65,15 @@ export function ShopClient({ initialProducts }: ShopClientProps) {
             product.name.toLowerCase().includes("heritage") ||
             product.weaveType?.toLowerCase().includes("double");
           if (!match && !product.isFeatured) return false;
-        } else if (selectedCategory === "Classic Jackets") {
+        } else if (selectedCategory === "Classic Shirts") {
+          const catLower = (product.category || "").toLowerCase();
           const match =
-            product.category?.toLowerCase().includes("jacket") &&
-            !product.name.toLowerCase().includes("heritage");
+            catLower === "classic shirts" ||
+            (catLower.includes("shirt") && !product.name.toLowerCase().includes("heritage"));
           if (!match) return false;
-        } else if (selectedCategory === "Ikat Jackets") {
-          if (product.category?.toLowerCase() !== "jacket") return false;
+        } else if (selectedCategory === "Ikat Shirts") {
+          const catLower = (product.category || "").toLowerCase();
+          if (catLower !== "shirt" && catLower !== "ikat shirts") return false;
         }
       }
 
@@ -187,15 +189,15 @@ export function ShopClient({ initialProducts }: ShopClientProps) {
           <div className="cols mt-8">
             {[
               {
-                title: "Ikat Jackets",
+                title: "Ikat Shirts",
                 sub: "Tailored Menswear",
-                filter: "Ikat Jackets" as CategoryFilter,
+                filter: "Ikat Shirts" as CategoryFilter,
                 bg: "linear-gradient(145deg, #5a1a1f, #2b1210)",
               },
               {
-                title: "Classic Jackets",
+                title: "Classic Shirts",
                 sub: "Heritage Cuts",
-                filter: "Classic Jackets" as CategoryFilter,
+                filter: "Classic Shirts" as CategoryFilter,
                 bg: "linear-gradient(145deg, #2c3e57, #17202e)",
               },
               {
@@ -245,8 +247,8 @@ export function ShopClient({ initialProducts }: ShopClientProps) {
               {(
                 [
                   "All",
-                  "Ikat Jackets",
-                  "Classic Jackets",
+                  "Ikat Shirts",
+                  "Classic Shirts",
                   "Heritage Collection",
                   "New Arrivals",
                 ] as CategoryFilter[]

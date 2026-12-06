@@ -80,7 +80,7 @@ export async function POST(req: NextRequest) {
     return {
       ...item,
       name: item.name || catalogItem?.name || "NAADE Collection Item",
-      category: item.category || catalogItem?.category || "Ikat Jackets",
+      category: item.category || catalogItem?.category || "Ikat Shirts",
       price: effectivePrice,
       imageUrl: item.imageUrl || catalogItem?.mainImageUrl || "",
     };

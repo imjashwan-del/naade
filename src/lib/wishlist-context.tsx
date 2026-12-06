@@ -66,7 +66,7 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
             name: "Handwoven Ikat Piece",
             price: 6499,
             imageUrl: "/images/product-jacket-001.jpg",
-            category: "Ikat Jackets",
+            category: "Ikat Shirts",
           }));
           setWishlistItems(converted);
         }
@@ -117,7 +117,7 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
           name: nameArg || "Handwoven Ikat Piece",
           price: priceArg || 6499,
           imageUrl: imageUrlArg || "/images/product-jacket-001.jpg",
-          category: "Ikat Jackets",
+          category: "Ikat Shirts",
         };
       }
 

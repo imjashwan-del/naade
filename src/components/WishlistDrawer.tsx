@@ -45,7 +45,7 @@ export function WishlistDrawer() {
       quantity: 1,
       imageUrl: item.imageUrl || "/images/product-jacket-001.jpg",
       slug: item.slug || `piece-${item.id}`,
-      category: item.category || "Ikat Jackets",
+      category: item.category || "Ikat Shirts",
     } as any);
 
     removeFromWishlist(item.id);
@@ -193,7 +193,7 @@ export function WishlistDrawer() {
                     quantity: 1,
                     imageUrl: item.imageUrl || "/images/product-jacket-001.jpg",
                     slug: item.slug || `piece-${item.id}`,
-                    category: item.category || "Ikat Jackets",
+                    category: item.category || "Ikat Shirts",
                   } as any);
                 });
                 closeWishlist();

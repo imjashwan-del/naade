@@ -153,7 +153,7 @@ export default function CheckoutPage() {
               productId: Number(i.productId || i.id || 1),
               slug: String(i.slug || "jacket"),
               name: String(i.name || "Handcrafted Ikat Piece"),
-              category: String(i.category || "Ikat Jackets"),
+              category: String(i.category || "Ikat Shirts"),
               price: Number(i.price) || 0,
               imageUrl: String(i.imageUrl || ""),
               size: i.size || "M",

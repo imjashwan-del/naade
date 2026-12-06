@@ -35,20 +35,31 @@ const PRODUCT_FALLBACK_IMAGES = [
 ];
 
 const DEFAULT_PRODUCTS: ProductItem[] = [
-  { id: "p0", s: 0, name: "Pochampally Ikat Jacket", price: 6499, cats: ["Ikat Jackets", "New Arrivals"], tag: "New Arrival", ord: 8, slug: "naade-jacket-001", mainImageUrl: "/images/product-jacket-001.jpg", inventoryQuantity: 25 },
-  { id: "p1", s: 1, name: "Heritage Ikat Jacket", price: 7299, cats: ["Heritage Collection", "Ikat Jackets"], tag: "Best Seller", ord: 7, slug: "naade-jacket-002", mainImageUrl: "/images/product-jacket-002.jpg", inventoryQuantity: 20 },
-  { id: "p2", s: 2, name: "Classic Mandarin Jacket", price: 5499, cats: ["Classic Jackets"], tag: "", ord: 6, slug: "naade-jacket-003", mainImageUrl: "/images/product-jacket-001.jpg", inventoryQuantity: 18 },
-  { id: "p3", s: 3, name: "Indigo Ikat Bandi", price: 4999, cats: ["Ikat Jackets", "Classic Jackets"], tag: "", ord: 5, slug: "naade-jacket-004", mainImageUrl: "/images/product-jacket-002.jpg", inventoryQuantity: 15 },
-  { id: "p4", s: 4, name: "Gold Border Heritage Jacket", price: 8199, cats: ["Heritage Collection"], tag: "Best Seller", ord: 4, slug: "naade-jacket-005", mainImageUrl: "/images/product-jacket-001.jpg", inventoryQuantity: 12 },
-  { id: "p5", s: 5, name: "Madder Ikat Overshirt", price: 4599, cats: ["New Arrivals", "Ikat Jackets"], tag: "New Arrival", ord: 3, slug: "naade-jacket-006", mainImageUrl: "/images/product-shirt-001.jpg", inventoryQuantity: 16 },
-  { id: "p6", s: 6, name: "Ivory Classic Jacket", price: 5199, cats: ["Classic Jackets", "New Arrivals"], tag: "New Arrival", ord: 2, slug: "naade-jacket-007", mainImageUrl: "/images/product-shirt-002.jpg", inventoryQuantity: 14 },
-  { id: "p7", s: 7, name: "Loom Heritage Bandhgala", price: 9499, cats: ["Heritage Collection"], tag: "", ord: 1, slug: "naade-jacket-008", mainImageUrl: "/images/product-jacket-002.jpg", inventoryQuantity: 10 },
+  { id: "p0", s: 0, name: "Pochampally Ikat Shirt", price: 6499, cats: ["Ikat Shirts", "New Arrivals"], tag: "New Arrival", ord: 8, slug: "naade-shirt-001", mainImageUrl: "/images/product-shirt-001.jpg", inventoryQuantity: 25 },
+  { id: "p1", s: 1, name: "Heritage Ikat Shirt", price: 7299, cats: ["Heritage Collection", "Ikat Shirts"], tag: "Best Seller", ord: 7, slug: "naade-shirt-002", mainImageUrl: "/images/product-shirt-002.jpg", inventoryQuantity: 20 },
+  { id: "p2", s: 2, name: "Classic Mandarin Shirt", price: 5499, cats: ["Classic Shirts"], tag: "", ord: 6, slug: "naade-shirt-003", mainImageUrl: "/images/product-shirt-001.jpg", inventoryQuantity: 18 },
+  { id: "p3", s: 3, name: "Indigo Ikat Classic Shirt", price: 4999, cats: ["Ikat Shirts", "Classic Shirts"], tag: "", ord: 5, slug: "naade-shirt-004", mainImageUrl: "/images/product-shirt-002.jpg", inventoryQuantity: 15 },
+  { id: "p4", s: 4, name: "Gold Border Heritage Piece", price: 8199, cats: ["Heritage Collection"], tag: "Best Seller", ord: 4, slug: "naade-jacket-005", mainImageUrl: "/images/product-jacket-001.jpg", inventoryQuantity: 12 },
+  { id: "p5", s: 5, name: "Madder Ikat Overshirt", price: 4599, cats: ["New Arrivals", "Ikat Shirts"], tag: "New Arrival", ord: 3, slug: "naade-shirt-006", mainImageUrl: "/images/product-shirt-001.jpg", inventoryQuantity: 16 },
+  { id: "p6", s: 6, name: "Ivory Classic Shirt", price: 5199, cats: ["Classic Shirts", "New Arrivals"], tag: "New Arrival", ord: 2, slug: "naade-shirt-007", mainImageUrl: "/images/product-shirt-002.jpg", inventoryQuantity: 14 },
+  { id: "p7", s: 7, name: "Loom Heritage Shirt", price: 9499, cats: ["Heritage Collection", "Ikat Shirts"], tag: "", ord: 1, slug: "naade-shirt-008", mainImageUrl: "/images/product-jacket-002.jpg", inventoryQuantity: 10 },
 ];
 
 export function formatCatalogProducts(catalog: any[]): ProductItem[] {
   if (!catalog || !catalog.length) return DEFAULT_PRODUCTS;
   return catalog.map((p, idx) => {
-    const cats = [p.category || "Ikat Jackets"];
+    const rawCat = String(p.category || "Ikat Shirts");
+    const lowerCat = rawCat.toLowerCase();
+    const cats = [rawCat];
+    if (lowerCat === "shirt" || lowerCat.includes("ikat shirt")) {
+      cats.push("Ikat Shirts");
+    }
+    if (lowerCat === "shirt" && !String(p.name || "").toLowerCase().includes("heritage")) {
+      cats.push("Classic Shirts");
+    }
+    if (lowerCat.includes("classic shirt")) {
+      cats.push("Classic Shirts");
+    }
     if (p.isNewArrival) cats.push("New Arrivals");
     if (p.isFeatured) cats.push("Heritage Collection");
     const tag = p.isNewArrival ? "New Arrival" : (p.isFeatured ? "Best Seller" : "");
@@ -77,7 +88,7 @@ export function formatCatalogProducts(catalog: any[]): ProductItem[] {
   });
 }
 
-const CATS = ["Ikat Jackets", "Classic Jackets", "Heritage Collection", "New Arrivals"];
+const CATS = ["Ikat Shirts", "Classic Shirts", "Heritage Collection", "New Arrivals"];
 
 const PAL = [
   ["#5a1a1f", "#f1e6d0", "#c9a95b", "#2b1210"],
@@ -200,8 +211,24 @@ export function NaadePrototypeView({ initialProducts }: { initialProducts?: any[
   const [prodUrls, setProdUrls] = useState<Record<string, { h: string; sw: string }>>({});
   const [rootsBg, setRootsBg] = useState<string>("");
 
-  // Sync fresh catalog from backend on mount
+  // Sync URL query filters & fresh catalog from backend on mount
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const catParam = params.get("category");
+      const filterParam = params.get("filter");
+      const qParam = params.get("q");
+      if (catParam) {
+        const lower = catParam.trim().toLowerCase();
+        if (lower === "shirt" || lower === "ikat shirts") setFlt("Ikat Shirts");
+        else if (lower === "classic shirts") setFlt("Classic Shirts");
+        else setFlt(catParam);
+      } else if (filterParam === "new") {
+        setFlt("New Arrivals");
+      }
+      if (qParam) setQry(qParam);
+    }
+
     fetch("/api/products")
       .then((res) => res.json())
       .then((data) => {
@@ -275,7 +302,9 @@ export function NaadePrototypeView({ initialProducts }: { initialProducts?: any[
     const matchCat =
       flt === "All" ||
       p.cats.some((c) => c.toLowerCase() === flt.toLowerCase()) ||
-      (flt === "Ikat Jackets" && p.cats.some((c) => c.toLowerCase() === "jacket"));
+      (flt === "Ikat Shirts" && p.cats.some((c) => c.toLowerCase() === "shirt")) ||
+      (flt === "Classic Shirts" &&
+        p.cats.some((c) => c.toLowerCase().includes("shirt") || c.toLowerCase() === "classic shirts"));
     const matchQuery =
       !qry.trim() ||
       p.name.toLowerCase().includes(qry.toLowerCase()) ||
@@ -361,7 +390,7 @@ export function NaadePrototypeView({ initialProducts }: { initialProducts?: any[
           }
         : null,
       slug: activePdp.slug || activePdp.id,
-      category: activePdp.cats[0] || "Ikat Jackets",
+      category: activePdp.cats[0] || "Ikat Shirts",
       quantity: pdpQty,
       maxQuantity: maxStock,
       imageUrl: activePdp.mainImageUrl || prodUrls[activePdp.id]?.h || "/images/product-jacket-001.jpg",
@@ -630,7 +659,7 @@ export function NaadePrototypeView({ initialProducts }: { initialProducts?: any[
                                 price: p.price,
                                 imageUrl: p.mainImageUrl || prodUrls[p.id]?.h || "/images/product-jacket-001.jpg",
                                 slug: p.slug,
-                                category: p.cats[0] || "Ikat Jackets",
+                                category: p.cats[0] || "Ikat Shirts",
                               });
                             }}
                             aria-label="Wishlist"

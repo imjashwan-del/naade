@@ -359,8 +359,10 @@ export function ProductForm({ product }: { product?: Product }) {
             onChange={(e) => set("category", e.target.value)}
             className="w-full border border-black/20 px-3 py-2.5 text-sm outline-none"
           >
-            <option value="jacket">Jacket</option>
+            <option value="Ikat Shirts">Ikat Shirts</option>
+            <option value="Classic Shirts">Classic Shirts</option>
             <option value="shirt">Shirt</option>
+            <option value="jacket">Jacket</option>
           </select>
         </div>
         <TextField

@@ -14,7 +14,7 @@ export const cartItemSchema = z.object({
   productId: z.union([z.number(), z.string()]).optional().transform((v) => Number(v) || 1),
   slug: z.string().optional().default("naade-item"),
   name: z.string().min(1).default("NAADE Collection Item"),
-  category: z.string().optional().default("Ikat Jackets"),
+  category: z.string().optional().default("Ikat Shirts"),
   price: z.preprocess((val) => {
     if (typeof val === "string") {
       const cleaned = val.replace(/[^0-9.]/g, "");

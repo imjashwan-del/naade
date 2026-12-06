@@ -22,8 +22,8 @@ export async function ShopView({
 
   const tabs = [
     { label: content.tabAll || "All Pieces", category: undefined, filter: undefined },
-    { label: content.tabJackets || "Jackets", category: "jacket" },
-    { label: content.tabShirts || "Shirts", category: "shirt" },
+    { label: "Ikat Shirts", category: "shirt" },
+    { label: "Classic Shirts", category: "Classic Shirts" },
     { label: content.tabNew || "New Arrivals", filter: "new" },
   ];
 
