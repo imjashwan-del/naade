@@ -252,8 +252,8 @@ export default function OrderStatusPage({
               >
                 Chat on WhatsApp →
               </a>
-              <a href="mailto:hello@naade.in" className="underline underline-offset-4">
-                Email hello@naade.in →
+              <a href="mailto:naadehandlooms@gmail.com" className="underline underline-offset-4">
+                Email naadehandlooms@gmail.com →
               </a>
             </div>
           </div>

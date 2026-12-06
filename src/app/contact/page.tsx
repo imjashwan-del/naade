@@ -2,6 +2,8 @@ import { SectionHeading } from "@/components/SectionHeading";
 import { getSiteContent } from "@/lib/site-content-db";
 import type { Metadata } from "next";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Contact Us — NAADE",
   description: "Get in touch with the NAADE studio for customer support, custom tailoring enquiries, or order assistance.",
@@ -9,6 +11,9 @@ export const metadata: Metadata = {
 
 export default async function ContactPage() {
   const content = await getSiteContent("contact");
+  const cleanDigits = content.phone.replace(/\D/g, "");
+  const whatsappDigits =
+    cleanDigits.length === 10 ? `91${cleanDigits}` : cleanDigits || "918555909550";
   return (
     <main className="mx-auto max-w-2xl px-4 py-16 sm:px-6 lg:px-10">
       <SectionHeading eyebrow={content.eyebrow} title={content.title} />
@@ -22,9 +27,17 @@ export default async function ContactPage() {
             </p>
           </div>
           <div>
-            <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-charcoal)]/50">Customer Phone & WhatsApp</span>
-            <p className="font-medium text-[var(--color-charcoal)]">
-              <a href={`tel:${content.phone}`} className="hover:underline">{content.phone}</a>
+            <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-charcoal)]/50">Customer Phone &amp; WhatsApp</span>
+            <p className="font-medium text-[var(--color-charcoal)] flex flex-wrap items-center gap-3">
+              <a href={`tel:${content.phone.replace(/[^+\d]/g, "")}`} className="hover:underline">{content.phone}</a>
+              <a
+                href={`https://wa.me/${whatsappDigits}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs text-[var(--color-oxblood)] hover:underline"
+              >
+                WhatsApp &rarr;
+              </a>
             </p>
           </div>
           <div>

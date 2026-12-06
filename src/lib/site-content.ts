@@ -433,13 +433,13 @@ export const SITE_CONTENT_PAGES = [
         key: "email",
         label: "Email address",
         type: "text",
-        defaultValue: "hello@naade.in",
+        defaultValue: "naadehandlooms@gmail.com",
       },
       {
         key: "phone",
         label: "Phone number",
         type: "text",
-        defaultValue: "+91 91234 56789",
+        defaultValue: "+91 8555909550",
       },
       {
         key: "studio",
@@ -509,7 +509,7 @@ export const SITE_CONTENT_PAGES = [
         label: "Return instructions",
         type: "textarea",
         defaultValue:
-          "To initiate a return, write to hello@naade.in with your order number and clear photos of the garment tags.",
+          "To initiate a return, write to naadehandlooms@gmail.com with your order number and clear photos of the garment tags.",
       },
       {
         key: "refundTimeline",

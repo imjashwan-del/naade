@@ -48,7 +48,7 @@ export default function PrivacyPage() {
           <h2 className="font-serif-display text-lg text-[var(--color-charcoal)]">5. Grievance Redressal & Contact</h2>
           <p className="mt-2">
             For questions regarding this policy, or to request access, correction, or deletion of your personal data, please contact our
-            Grievance Officer at <a href="mailto:hello@naade.in" className="underline underline-offset-4">hello@naade.in</a>.
+            Grievance Officer at <a href="mailto:naadehandlooms@gmail.com" className="underline underline-offset-4">naadehandlooms@gmail.com</a>.
           </p>
         </section>
       </div>

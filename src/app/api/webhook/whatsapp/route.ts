@@ -216,7 +216,7 @@ export async function POST(req: NextRequest) {
             await sendWhatsAppTextMessage(whatsappConfig, {
               to: fromNumber,
               body:
-                `Hello from NAADE.\n\nWe couldn't locate an order with reference: ${orderRef}. Please verify your Order ID or contact us at hello@naade.in.`,
+                `Hello from NAADE.\n\nWe couldn't locate an order with reference: ${orderRef}. Please verify your Order ID or contact us at naadehandlooms@gmail.com.`,
             }).catch(console.error);
           }
           continue;
