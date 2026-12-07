@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useBackToClose } from "@/lib/use-back-to-close";
 
 export type NavLink = { href: string; label: string; icon?: string };
 
@@ -41,6 +42,8 @@ export function MobileMenu({
 }: MobileMenuProps) {
   const router = useRouter();
   const [query, setQuery] = useState("");
+
+  useBackToClose(open, onClose, "options-menu");
 
   // Lock body scroll when options menu is open
   useEffect(() => {

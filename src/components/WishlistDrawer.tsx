@@ -6,10 +6,13 @@ import Link from "next/link";
 import { useWishlist } from "@/lib/wishlist-context";
 import { useCart } from "@/lib/cart-context";
 import { formatPrice } from "@/lib/format";
+import { useBackToClose } from "@/lib/use-back-to-close";
 
 export function WishlistDrawer() {
   const { wishlistItems, isWishlistOpen, closeWishlist, removeFromWishlist } = useWishlist();
   const { addItem, openDrawer } = useCart();
+
+  useBackToClose(isWishlistOpen, closeWishlist, "wishlist-drawer");
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {

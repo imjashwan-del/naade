@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useCart } from "@/lib/cart-context";
 import { formatPrice } from "@/lib/format";
+import { useBackToClose } from "@/lib/use-back-to-close";
 
 export function CartDrawer() {
   const {
@@ -15,6 +16,8 @@ export function CartDrawer() {
     updateQuantity,
     removeItem,
   } = useCart();
+
+  useBackToClose(isDrawerOpen, closeDrawer, "cart-drawer");
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {

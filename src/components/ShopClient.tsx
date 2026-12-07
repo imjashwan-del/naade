@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { formatPrice, formatStockLabel } from "@/lib/format";
 import { useCart } from "@/lib/cart-context";
+import { useBackToClose } from "@/lib/use-back-to-close";
 import type { Product } from "@/db/schema";
 
 type CategoryFilter = "All" | "Ikat Shirts" | "Classic Shirts" | "Heritage Collection" | "New Arrivals";
@@ -23,6 +24,7 @@ export function ShopClient({ initialProducts }: ShopClientProps) {
   
   // Quick size selection modal state
   const [activeModalProduct, setActiveModalProduct] = useState<Product | null>(null);
+  useBackToClose(Boolean(activeModalProduct), () => setActiveModalProduct(null), "shop-quick-modal");
   const [selectedSize, setSelectedSize] = useState<string>("");
   const [customMeasurements, setCustomMeasurements] = useState(false);
   const [measurements, setMeasurements] = useState({ chest: "", waist: "", length: "" });

@@ -7,6 +7,7 @@ import { useCart } from "@/lib/cart-context";
 import { useWishlist } from "@/lib/wishlist-context";
 import { useToast } from "@/lib/toast-context";
 import { formatStockLabel } from "@/lib/format";
+import { hasActiveOverlayInStack, useBackToClose } from "@/lib/use-back-to-close";
 
 export interface ProductItem {
   id: string;
@@ -267,6 +268,49 @@ export function NaadePrototypeView({ initialProducts }: { initialProducts?: any[
 
   // Product detail overlay modal state
   const [activePdp, setActivePdp] = useState<ProductItem | null>(null);
+  useBackToClose(Boolean(activePdp), () => setActivePdp(null), "pdp-modal");
+
+  useEffect(() => {
+    const onPopState = () => {
+      if (hasActiveOverlayInStack() || typeof window === "undefined") return;
+      const params = new URLSearchParams(window.location.search);
+      const catParam = params.get("category");
+      const filterParam = params.get("filter");
+      if (catParam) {
+        const lower = catParam.trim().toLowerCase();
+        if (lower === "shirt" || lower === "ikat shirts") setFlt("Ikat Shirts");
+        else if (lower === "classic shirts") setFlt("Classic Shirts");
+        else setFlt(catParam);
+      } else if (filterParam === "new") {
+        setFlt("New Arrivals");
+      } else {
+        setFlt("All");
+      }
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  const selectFilter = useCallback(
+    (cat: string) => {
+      setFlt(cat);
+      if (typeof window === "undefined" || cat === flt) return;
+      const url = new URL(window.location.href);
+      url.searchParams.delete("category");
+      url.searchParams.delete("filter");
+      if (cat === "New Arrivals") {
+        url.searchParams.set("filter", "new");
+      } else if (cat !== "All") {
+        url.searchParams.set("category", cat);
+      }
+      window.history.pushState(
+        { ...(window.history.state || {}), __naadeCategory: cat },
+        "",
+        url.pathname + url.search + url.hash,
+      );
+    },
+    [flt],
+  );
   const [pdpSize, setPdpSize] = useState<string>("");
   const [pdpQty, setPdpQty] = useState<number>(1);
   const [customEnabled, setCustomEnabled] = useState<boolean>(false);
@@ -588,7 +632,7 @@ export function NaadePrototypeView({ initialProducts }: { initialProducts?: any[
                     key={c}
                     type="button"
                     className={`chip ${flt === c ? "on" : ""}`}
-                    onClick={() => setFlt(c)}
+                    onClick={() => selectFilter(c)}
                   >
                     {c}
                   </button>

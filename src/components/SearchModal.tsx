@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { formatPrice } from "@/lib/format";
+import { useBackToClose } from "@/lib/use-back-to-close";
 import type { Product } from "@/db/schema";
 
 interface SearchModalProps {
@@ -12,6 +13,7 @@ interface SearchModalProps {
 }
 
 export function SearchModal({ isOpen, onClose }: SearchModalProps) {
+  useBackToClose(isOpen, onClose, "search-modal");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Product[]>([]);
   const [loading, setLoading] = useState(false);
